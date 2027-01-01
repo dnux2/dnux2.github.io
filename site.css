@@ -1239,3 +1239,9 @@ a.bg-r:hover .bg-l img,a.bg-r:hover .bg-gl{opacity:1}
   #t-najma .pi{width:28px;height:28px;transform:none}
 }
 @media (min-width:821px){.wb-tab{height:48px}.wb-grp{padding:10px 10px 4px}}
+/* About: the label in gold, the four lines sized so each stays on one row */
+.ab-h{color:var(--sand)}
+.ab-lit{font-size:clamp(26px,3vw,46px)}
+.ab-lit{font-size:clamp(26px,3.2vw,48px)}
+/* the 3D mark's light: a very faint gold */
+:root{--glow:#d8cbb0}
