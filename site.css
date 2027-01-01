@@ -1288,3 +1288,28 @@ a.bg-r:hover .bg-l img,a.bg-r:hover .bg-gl{opacity:1}
   .cz-nav{flex:none}
 }
 .ide-hint{top:-44px}.ide-hint .wk-hint-t{font-size:19px;font-weight:560;margin-top:-2px}.ide-hint .wk-hint-arrow{width:96px}
+/* the list of screens beside the text (wide screens only) */
+.cz-list{display:none}
+@media (min-width:1121px){
+  .wb-detail{grid-template-rows:auto auto auto auto auto auto minmax(0,1fr)}
+  .wb-detail > .wb-shots{grid-row:2/8}
+  .cz-list{display:block;margin-top:28px;min-height:0}
+  .cz-lh{margin:0 0 8px;font:560 12px/1 var(--mono,ui-monospace,monospace);letter-spacing:.06em;text-transform:uppercase;color:var(--sand)}
+  .cz-list ol{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
+  .cz-list li{border-bottom:1px solid var(--line)}
+  .cz-list button{position:relative;display:flex;align-items:center;gap:14px;width:100%;height:38px;padding:0 4px;border:0;background:none;color:var(--mute);font:inherit;font-size:15px;text-align:left;cursor:pointer;transition:color 100ms cubic-bezier(.165,.84,.44,1)}
+  .cz-list button:hover{color:var(--ink2)}
+  .cz-list .n{width:18px;flex:none;font-variant-numeric:tabular-nums;font-size:13px;color:var(--mute)}
+  .cz-list .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cz-list button[aria-current="true"]{color:var(--ink)}
+  .cz-list button[aria-current="true"] .n{color:var(--sand)}
+  .cz-list i{position:absolute;left:0;bottom:-1px;height:1px;width:100%;background:var(--sand);transform-origin:0 50%;transform:scaleX(var(--p,0));opacity:0}
+  .cz-list button[aria-current="true"] i{opacity:1}
+  .cz-list button:focus-visible{outline:2px solid var(--sand);outline-offset:-2px;border-radius:6px}
+  .wb-shots .cz-cap,.wb-shots .cz-dots{display:none}
+  .wb-shots .cz-nav{justify-content:center}
+}
+@media (min-width:1121px) and (prefers-reduced-motion:reduce){.cz-list i{display:none}}
+@media (min-width:1121px){.cz-list{margin-top:18px}.cz-list button{height:31px;font-size:14.5px}.cz-lh{margin-bottom:6px}}
+@media (min-width:1121px){.wb-detail .wb-title{margin-top:10px}}
+.cz-list[hidden]{display:none!important}

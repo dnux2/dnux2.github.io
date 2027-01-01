@@ -4,6 +4,29 @@
 (function () {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const all = [];
+  const SHORT = {
+    'Home with Flights, Hotels and Cars and one search card': 'Home and search',
+    'Flight results with sort, filters and airline chips': 'Flight results',
+    'Fare type sheet with baggage and change rules': 'Fare types',
+    'Review your trip, with the company policy note before the pay button': 'Trip review',
+    'Booking confirmed with the booking reference': 'Booking confirmed',
+    'Explore: visa, eSIM and insurance services': 'Explore services',
+    'Trips, with one trip waiting for approval': 'My trips',
+    'Planet site: a plane above the flight search card, over half a planet': 'Planet version',
+    'Window site: booking framed through a plane window': 'Window version',
+    'Clouds site: the flight search card above the clouds': 'Clouds version',
+    'Supervisor overview with a live map of Hajj sites': 'Supervisor live map',
+    'Pilgrim home with a large SOS button': 'Pilgrim home and SOS',
+    'Crowd monitoring view': 'Crowd monitoring',
+    'Pilgrim guide map with nearby services': 'Pilgrim guide map',
+    'SEEN home with a featured film and the top 10 this week': 'Home',
+    'Film detail with rating, genres and overview': 'Film details',
+    'Favorites grid': 'Favorites',
+    'Top 10, new releases and top rated': 'Top 10 and new releases',
+    'Najma landing page': 'Landing page',
+    'How-to-play screen': 'How to play',
+    'Supervisor dashboard with children, sessions and latest assessment': 'Supervisor dashboard'
+  };
   const chev = d => '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
 
   document.querySelectorAll('.wb-shots .strip').forEach(strip => {
@@ -25,11 +48,27 @@
     const cap = nav.querySelector('.cz-cap');
     const dots = [...nav.querySelectorAll('.cz-dots button')];
     const c = { strip, box, pane, items, i: 0, hold: false };
+    /* wide screens: the screens listed beside the text, in step with the device */
+    const detail = box.parentElement;
+    const list = document.createElement('div'); list.className = 'cz-list';
+    list.innerHTML = '<p class="cz-lh">Screens</p><ol>' + items.map((el, k) => {
+      const im = el.querySelector('img'); const t = im ? im.alt : 'Screen ' + (k + 1);
+      return '<li><button type="button" title="' + t.replace(/"/g, '&quot;') + '"><span class="n">' + (k + 1) + '</span><span class="t">' + (SHORT[t] || t) + '</span><i aria-hidden="true"></i></button></li>';
+    }).join('') + '</ol>';
+    detail.insertBefore(list, box);
+    if (items.length < 2) list.hidden = true;
+    c.rows = [...list.querySelectorAll('button')];
+    list.addEventListener('click', e => { const b = e.target.closest('button'); if (b) c.go(c.rows.indexOf(b), true); });
+    list.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') c.hold = true; });
+    list.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !list.contains(document.activeElement)) c.hold = false; });
+    list.addEventListener('focusin', () => { c.hold = true; });
+    list.addEventListener('focusout', e => { if (!list.contains(e.relatedTarget) && !list.matches(':hover')) c.hold = false; });
 
     c.go = (n, user) => {
       c.i = (n + items.length) % items.length;
       items.forEach((el, k) => { el.classList.toggle('on', k === c.i); el.setAttribute('aria-hidden', k === c.i ? 'false' : 'true'); });
       dots.forEach((d, k) => d.setAttribute('aria-current', k === c.i ? 'true' : 'false'));
+      if (c.rows) c.rows.forEach((r, k) => { r.setAttribute('aria-current', k === c.i ? 'true' : 'false'); r.style.setProperty('--p', 0); });
       const img = items[c.i].querySelector('img');
       cap.textContent = img ? img.alt : '';
       count.textContent = (c.i + 1) + ' / ' + items.length;
@@ -87,11 +126,13 @@
   const wb = document.getElementById('wb') || all[0].box;
   new IntersectionObserver(es => { seen = es[0].isIntersecting; }, { threshold: .35 }).observe(wb);
   all.forEach(c => { c.t = performance.now(); });
-  setInterval(() => {
-    const now = performance.now();
+  const tick = now => {
     all.forEach(c => {
-      if (!seen || c.hold || document.hidden || (c.pane && c.pane.hidden) || c.items.length < 2) { c.t = now; return; }
-      if (now - c.t > 4000) { c.go(c.i + 1); c.t = now; }
+      if (!seen || c.hold || document.hidden || (c.pane && c.pane.hidden) || c.items.length < 2) { c.t = now; }
+      else if (now - c.t > 4000) { c.go(c.i + 1); c.t = now; }
+      const r = c.rows && c.rows[c.i]; if (r) r.style.setProperty('--p', Math.min(1, (now - c.t) / 4000).toFixed(3));
     });
-  }, 250);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 })();
