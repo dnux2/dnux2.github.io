@@ -67,8 +67,8 @@
     addEventListener('scroll', () => { if (inBox && !document.querySelector('#wb:hover')) leave(); }, { passive: true });
   }
 
-  /* 2. Note: writes out, holds, erases, and repeats while the box is on screen, until the visitor interacts
-     with the box; then it stops for good */
+  /* 2. Note: writes out, holds, erases, and repeats while the box is on screen. It pauses while the visitor
+     uses the box (pointer or keyboard inside) and starts writing again once the pointer leaves it */
   const notes = [$('.wk-note'), $('.wk-hint')].filter(Boolean);
   if (notes.length && 'IntersectionObserver' in window) {
     let stopped = false, inView = false, running = false, timers = [];
@@ -92,13 +92,22 @@
       });
     }, { threshold: 0, rootMargin: '-25% 0px -30% 0px' });
     io.observe(win);
-    const stop = () => {
+    const pause = () => {
       if (stopped) return;
-      stopped = true; clear(); io.disconnect();
+      stopped = true; clear(); running = false;
       notes.forEach(el => el.classList.add('off'));
     };
-    ['pointerdown', 'keydown'].forEach(ev => win.addEventListener(ev, stop, { passive: true }));
-    win.addEventListener('focusin', stop);
+    const resume = () => {
+      if (!stopped) return;
+      stopped = false; clear(); reset();
+      notes.forEach(el => el.classList.remove('off'));
+      if (inView) later(cycle, 700);
+    };
+    win.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') pause(); });
+    win.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !win.contains(document.activeElement)) resume(); });
+    ['pointerdown', 'keydown'].forEach(ev => win.addEventListener(ev, pause, { passive: true }));
+    win.addEventListener('focusin', pause);
+    win.addEventListener('focusout', e => { if (!win.contains(e.relatedTarget) && !win.matches(':hover')) resume(); });
   }
 })();
 

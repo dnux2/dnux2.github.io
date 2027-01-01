@@ -1189,3 +1189,7 @@ a.bg-r:hover .bg-l img,a.bg-r:hover .bg-gl{opacity:1}
 /* group labels share the gold accent, so the page isn't all black and grey */
 .bg-g > .label,.sk2 .label,.ways .label,.wb-grp,.wb-k{color:var(--sand);font-weight:560}
 .wb-grp{font-family:var(--mono);text-transform:uppercase;letter-spacing:.04em;font-size:12px}
+/* the note above the projects box: larger and brighter, the arrow moved to follow the longer text */
+.wk-note-t{top:-50px;font-size:19px;font-weight:560}
+.wk-note-arrow{left:56px}
+.wk-hint-t{font-size:16px;font-weight:560}
