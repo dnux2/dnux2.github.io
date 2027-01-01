@@ -1280,3 +1280,10 @@ a.bg-r:hover .bg-l img,a.bg-r:hover .bg-gl{opacity:1}
 .ide{position:static}.ide-hint{position:relative;height:0;top:-34px;overflow:visible;align-items:flex-start;z-index:3}
 .ab-lit{font-size:clamp(24px,2.6vw,40px)}
 .ide-hint{width:max-content;max-width:100%}
+/* the device column fills the pane's height exactly, so the frame and its controls are never cut off */
+@media (min-width:1121px){
+  .wb-detail{height:100%;min-height:0;grid-template-rows:auto auto auto auto auto minmax(0,1fr)}
+  .wb-detail > .wb-shots{align-self:stretch;min-height:0;margin-top:8px}
+  .wb-shots .strip.cz{height:auto;flex:1 1 0;min-height:0;padding:16px 16px 4px}
+  .cz-nav{flex:none}
+}
