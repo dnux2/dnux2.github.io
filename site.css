@@ -1338,3 +1338,11 @@ a.bg-r:hover .bg-l img,a.bg-r:hover .bg-gl{opacity:1}
   .wb-detail .wb-goal{margin-top:10px}
 }
 .cz-ctl[hidden]{display:none}
+/* project list: names only, one calm line per project (the subtitle lives in the project itself) */
+@media (min-width:821px){
+  .wb-tab .sub{display:none}
+  .wb-tab{height:44px;align-items:center;font-size:15.5px}
+  .wb-tab .pic{height:28px}
+  .wb-list{gap:4px}
+  .wb-grp{padding:16px 10px 6px}
+}
