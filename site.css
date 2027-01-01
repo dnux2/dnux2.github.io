@@ -1208,3 +1208,7 @@ a.bg-r:hover .bg-l img,a.bg-r:hover .bg-gl{opacity:1}
   #t-tdfq .pi,#t-seen .pi{width:19px;height:19px}
   #t-najma .pi{width:28px;height:28px}
 }
+/* the box's own heading reads as a heading */
+.wb-top{height:48px;gap:12px;font-size:20px;font-weight:600;letter-spacing:-.01em}
+.wb-top .av{width:24px;height:24px}
+.wb-top .num{font-size:15px}
