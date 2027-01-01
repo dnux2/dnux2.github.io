@@ -1424,3 +1424,27 @@ a.bg-r:hover .bg-l img,a.bg-r:hover .bg-gl{opacity:1}
   .still .ab-grid{padding-top:32px}
 }
 @media (max-width:820px){.still .ab-pin{padding-top:56px}.still .ab-grid{padding-top:0}}
+/* Phones get their own, flat Projects layout: no box inside a box.
+   Name pills, then the project: title, goal, role, one large device on a single soft panel, then the buttons. */
+@media (max-width:820px){
+  #work .wb{background:none;box-shadow:none;padding:0;border-radius:0;overflow:visible;min-height:0;height:auto}
+  #work .wb-side{padding:0;margin:0 -20px}
+  #work .wb-list{padding:4px 20px 14px}
+  #work .wb-pane{height:auto}
+  #work .wb-detail{display:flex;flex-direction:column;background:none;box-shadow:none;padding:0;border-radius:0;overflow:visible;height:auto}
+  #work .wb-detail > .wb-title{order:1;margin:10px 0 0;font-size:24px;line-height:1.2}
+  #work .wb-detail > .wb-goal{order:2;margin-top:8px;font-size:17px}
+  #work .wb-detail > .wb-role{order:3;margin-top:8px}
+  #work .wb-detail > .wb-shots{order:4;margin-top:20px;background:none;box-shadow:none;border-radius:0}
+  #work .wb-detail > .wb-bar{order:5;margin-top:20px;padding:0;border:0}
+  #work .wb-detail > .wb-more{order:6;margin-top:12px}
+  #work .wb-boxhead{display:none}
+  #work .wb-shots .strip.cz{height:clamp(380px,60svh,520px);padding:22px 16px;border-radius:20px;background:#0D0E10}
+  #work .cz-nav{margin-top:14px}
+  #work .wb-bar a{min-height:44px;display:inline-flex;align-items:center}
+  /* code: the preview sits under the code with its label above it */
+  .ide-out{display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px 16px 24px}
+  .ide-out .ide-st{align-self:flex-start}
+  .ide-out .iph{width:170px}
+}
+@media (max-width:820px){#work{overflow-x:clip}}
