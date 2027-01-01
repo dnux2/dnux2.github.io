@@ -1212,3 +1212,9 @@ a.bg-r:hover .bg-l img,a.bg-r:hover .bg-gl{opacity:1}
 .wb-top{height:48px;gap:12px;font-size:20px;font-weight:600;letter-spacing:-.01em}
 .wb-top .av{width:24px;height:24px}
 .wb-top .num{font-size:15px}
+/* each logo sits on the project name's line, not centred between the name and its description */
+.wb-tab{align-items:flex-start}
+.wb-tab .pic{height:20px;margin-top:0;overflow:visible}
+.wb-tab .chev{align-self:center}
+@media (max-width:820px){.wb-tab{align-items:center}}
+@media (min-width:821px){#t-najma .pi{transform:translateY(-7px)}#t-travel .pi,#t-checknusuk .pi{transform:translateY(-2px)}}
