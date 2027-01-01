@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Travel — Cloud crossing</title>
+<link rel="icon" href="../assets/img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Instrument+Serif:ital@1&display=swap">
+<!-- the original Travel search form: markup, styles and script copied from ~/Developer/travel-web -->
+<link rel="stylesheet" href="form/search.css">
+<style>
+  :root{
+    --blue:#2c64f2; --ink:#12154f; --body:#454b7a; --muted:#6b7099;
+    --soft:#f6f8ff; --line:#dce3f5;
+    --f:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{background:var(--soft)}
+  body{font-family:var(--f);color:var(--ink);-webkit-font-smoothing:antialiased}
+
+  /* ---------- header ---------- */
+  .top{position:fixed;inset:0 0 auto 0;z-index:20;display:flex;align-items:center;justify-content:space-between;
+       padding:22px clamp(18px,4vw,56px);pointer-events:none}
+  .top>*{pointer-events:auto}
+  .top img{height:30px;display:block}
+  .top .logo-c{display:none}
+  .top.solid .logo-w{display:none} .top.solid .logo-c{display:block}
+  .pill{font:600 14px/1 var(--f);color:#fff;text-decoration:none;padding:12px 20px;border-radius:999px;
+        background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.45);
+        backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:background .3s,color .3s}
+  .top.solid .pill{background:var(--blue);border-color:var(--blue)}
+  .top .pill{transition:background .3s,color .3s,opacity .3s}
+  .top.quiet .pill{opacity:0;pointer-events:none}
+
+  /* ---------- scene ---------- */
+  #track{height:650vh;position:relative}   /* 460vh of flight + 90vh hold on section 1 + the stage itself */
+  #stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;overflow:clip;background:#6f9cc6}
+  .layer{position:absolute;will-change:transform;user-select:none;pointer-events:none}
+  #sky{inset:-4%;background:linear-gradient(to bottom,#2f86da 0%,#4f9fe6 22%,#8cc2ee 48%,#d3e6f6 70%,#eef5fb 100%);transform-origin:50% 60%}
+  #gl{inset:0;width:100%;height:100%}
+  #mist{position:absolute;inset:0;z-index:8;opacity:0;pointer-events:none;
+        background:radial-gradient(120% 90% at 50% 50%,#f7f9fc 0%,#eef3f9 60%,#e3ebf5 100%)}
+
+  /* hero copy + search: on top of everything, gone before the jet arrives */
+  #hero{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;
+        padding:0 20px;padding-top:clamp(96px,15vh,170px);text-align:center;color:#fff;will-change:opacity,transform}
+  #hero .search{margin-top:clamp(22px,4vh,40px)}
+  /* a soft shade from the top so white copy reads over bright clouds; it fades with the hero */
+  #hero::before{content:"";position:absolute;inset:0 0 35% 0;z-index:-1;pointer-events:none;
+    background:linear-gradient(to bottom,rgba(12,34,92,.30),rgba(12,34,92,.14) 55%,rgba(12,34,92,0))}
+  /* ---------- form: same elements and script as the original, new shape ----------
+     One card, the exact width of the headline row. Wide screens: tabs on top, then the fields bar with the Search
+     button at its end, and "Add return or multi-city" right under the fields. Narrow screens keep the original stacked layout. */
+  #hero .search{width:min(1080px,100%) !important;max-width:100%;margin-left:auto;margin-right:auto}
+  @media (min-width:900px){
+    #hero .search{display:grid !important;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:none !important;column-gap:12px;row-gap:12px;
+      padding:14px 14px 10px 18px !important;border-radius:30px !important;background:rgba(255,255,255,.95) !important;
+      backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);
+      box-shadow:inset 0 0 0 1px rgba(255,255,255,.8),0 30px 60px -24px rgba(10,30,90,.45),0 2px 8px rgba(10,30,90,.08) !important}
+    #hero .search .search__card,#hero .search .search__foot{display:contents}
+    #hero .search .search__top{grid-area:1/1;height:auto !important;padding:0 !important;background:none !important;border-radius:0 !important;box-shadow:none !important}
+    #hero .search .trip-add{grid-area:3/1;justify-self:start;align-self:center;margin:-8px 0 0 -4px !important}   /* right under the fields it adds to */
+    #hero .search .search__panes{grid-area:2/1;min-width:0}
+    #hero .search .search__go{grid-area:2/2;align-self:start;height:66px !important;min-height:66px !important;margin:0 !important;
+      padding:0 30px 0 26px !important;border-radius:999px !important;font-size:1.0625rem;
+      background:linear-gradient(180deg,#3b72ff,#2457e6) !important}
+    #hero .search .search__go:hover{background:linear-gradient(180deg,#336af7,#1f4fd6) !important}
+    #hero .search .search__status{grid-column:1/-1}
+    #hero .search .fields{box-shadow:0 1px 2px rgba(18,21,79,.05),0 10px 24px -16px rgba(18,21,79,.35) !important}
+  }
+  /* headline row, same width as the form: title on the left, a short line on the right sitting on its baseline */
+  .hero__head{width:min(1080px,100%);display:grid;grid-template-columns:1fr minmax(0,300px);align-items:end;gap:28px 48px;text-align:left}
+  #hero h1{font-weight:600;font-size:clamp(40px,6.2vw,92px);line-height:.96;letter-spacing:-.045em;
+           text-shadow:0 2px 40px rgba(16,36,90,.22)}
+  #hero h1 em{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-weight:400;letter-spacing:-.02em;
+              font-size:1.08em;line-height:.9;color:#fff}
+  .hero__lede{font-size:clamp(15px,1.2vw,17px);line-height:1.5;font-weight:500;color:#fff;
+              padding-bottom:.55em;text-shadow:0 1px 2px rgba(16,36,90,.28),0 2px 24px rgba(16,36,90,.5);text-wrap:balance}
+  @media (max-width:760px){
+    .hero__head{grid-template-columns:1fr;gap:14px;text-align:center;justify-items:center}
+    .hero__lede{padding-bottom:0;max-width:30em}
+  }
+  /* scroll cue: pinned to the bottom of the first screen; a frosted white disc (no outlines) with a blue arrow
+     gliding down inside it, and the word under it. Fades away as soon as the page starts to move. */
+  .hint{position:fixed;left:50%;bottom:clamp(22px,4.5vh,40px);z-index:30;display:flex;flex-direction:column;align-items:center;gap:12px;
+        translate:-50% 0;color:#fff;font:600 12px/1 var(--f);letter-spacing:.24em;text-transform:uppercase;pointer-events:none;
+        text-shadow:0 1px 8px rgba(18,21,79,.45);transition:opacity .5s ease,translate .5s ease}
+  .hint .disc{width:54px;height:54px;border-radius:50%;position:relative;overflow:hidden;
+              background:rgba(255,255,255,.96);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+              box-shadow:0 14px 30px -10px rgba(18,21,79,.35),0 0 0 8px rgba(255,255,255,.18);animation:breathe 2.4s ease-in-out infinite}
+  .hint .disc svg{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;fill:none;stroke:var(--blue);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;
+                  animation:glide 2.6s ease-in-out infinite}
+  @keyframes glide{0%,100%{transform:translateY(-2px)}50%{transform:translateY(3px)}}   /* a slow, small float: alive but calm */
+  @keyframes breathe{0%,100%{box-shadow:0 14px 30px -10px rgba(18,21,79,.35),0 0 0 8px rgba(255,255,255,.18)}50%{box-shadow:0 14px 30px -10px rgba(18,21,79,.35),0 0 0 14px rgba(255,255,255,.08)}}
+  .hint.gone{opacity:0;translate:-50% 14px}
+  @media (prefers-reduced-motion:reduce){.hint .disc,.hint .disc svg{animation:none}}
+
+  /* bottom of the scene melts into the page colour */
+  #melt{position:absolute;inset:auto 0 0 0;height:70vh;z-index:9;opacity:0;
+        background:linear-gradient(to bottom,rgba(246,248,255,0),rgba(246,248,255,.75) 45%,var(--soft) 80%)}
+
+  /* ---------- section 1 lives in the haze at the end of the scene (after the jet has gone) ---------- */
+  #leaders{position:absolute;inset:0;z-index:11;display:flex;flex-direction:column;align-items:center;justify-content:center;
+           padding:90px clamp(18px,5vw,64px) 60px;text-align:center;color:var(--ink);opacity:0;visibility:hidden;transform:translateY(3vh);
+           transition:opacity .9s ease,transform 1.1s cubic-bezier(.2,.7,.2,1),visibility 0s .9s;
+           justify-content:flex-end;padding-bottom:clamp(48px,9vh,110px)}
+  /* soft light under the copy so it reads over the sky; the jet stays in the clear band above */
+  #leaders::before{content:"";position:absolute;inset:34% 0 0 0;z-index:-1;pointer-events:none;
+           background:linear-gradient(to bottom,rgba(250,240,230,0),rgba(250,242,234,.82) 30%,rgba(247,245,247,.94) 70%,var(--soft) 100%)}   /* ends in the page colour: no seam */
+  #leaders.on{opacity:1;visibility:visible;transform:none;transition:opacity .9s ease,transform 1.1s cubic-bezier(.2,.7,.2,1),visibility 0s}
+  .marks li{transition:opacity .7s ease,transform .9s cubic-bezier(.2,.7,.2,1)}
+  #leaders.on .marks li{opacity:1;transform:none}
+  #leaders.on .marks li:nth-child(1){transition-delay:0.15s}
+  #leaders.on .marks li:nth-child(2){transition-delay:0.21s}
+  #leaders.on .marks li:nth-child(3){transition-delay:0.27s}
+  #leaders.on .marks li:nth-child(4){transition-delay:0.33s}
+  #leaders.on .marks li:nth-child(5){transition-delay:0.39s}
+  #leaders.on .marks li:nth-child(6){transition-delay:0.45s}
+  #leaders.on .marks li:nth-child(7){transition-delay:0.51s}
+  #leaders.on .marks li:nth-child(8){transition-delay:0.57s}
+  #leaders.on .marks li:nth-child(9){transition-delay:0.63s}
+  .marks{list-style:none;display:flex;justify-content:center;align-items:center;gap:clamp(18px,3.4vw,54px);flex-wrap:wrap;max-width:1040px}
+  .marks li{display:block;height:clamp(26px,2.9vw,40px);aspect-ratio:var(--a,1);opacity:0;transform:translateY(12px)}
+  /* each logo is a mask, so it takes the page ink instead of its own white */
+  .marks i{display:block;width:100%;height:100%;background:var(--ink);opacity:.82;
+           -webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+  #leaders h2{margin-top:clamp(34px,5vh,52px);font-weight:600;font-size:clamp(36px,4.4vw,64px);line-height:1;letter-spacing:-.045em}
+  #leaders h2 em{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-weight:400;letter-spacing:-.015em;font-size:1.1em;
+                 padding:0 .14em 0 .1em;margin-left:.02em;
+                 background:linear-gradient(transparent 52%,var(--blue) 52%,var(--blue) 86%,transparent 86%);
+                 -webkit-box-decoration-break:clone;box-decoration-break:clone}
+  #leaders p{margin-top:16px;font-size:clamp(15px,1.2vw,17px);line-height:1.5;color:var(--body);font-weight:500}
+  .go{margin-top:clamp(24px,3.6vh,34px);display:inline-flex;align-items:center;gap:10px;height:50px;padding:0 26px;border-radius:999px;
+      font:600 16px/1 var(--f);color:#fff;text-decoration:none;background:linear-gradient(180deg,#3d74ff,#2c64f2);
+      box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 14px 30px -12px rgba(44,100,242,.6);transition:transform .25s,box-shadow .25s}
+  .go:hover{transform:translateY(-1px);box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 18px 34px -12px rgba(44,100,242,.7)}
+  .go svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  @media (max-width:820px){
+    .marks{display:grid;grid-template-columns:repeat(3,auto);gap:18px 30px}
+    .marks li{height:28px}
+  }
+
+  /* ---------- section 2: platform — the travel-web card deal (js/card-deal.js), in the light sky colours ---------- */
+  /* a blue band with slanted ends (the travel-web diagonal, --cut 6vw), overlapping the sections around it */
+  .deal{position:relative;z-index:3;--cut:6vw;margin-top:calc(-1 * var(--cut));--tint:#f3f8ff;--tint-ink:var(--ink);--shade:#1d4f9e;--radius:24px;
+        clip-path:polygon(0 var(--cut),100% 0,100% calc(100% - var(--cut)),0 100%)}
+  .deal__pane{position:sticky;top:0;height:100svh;overflow:hidden;--p:0;--form:0}
+  .deal__night,.deal-fill{position:absolute;inset:0}
+  /* light: a clean pale blue (tinted, so it never reads grey), brighter at the bottom centre */
+  .deal__night{background:radial-gradient(70% 60% at 50% 100%,#ffffff 0%,rgba(255,255,255,0) 70%),linear-gradient(180deg,#e6efff 0%,#dbe7ff 55%,#d3e2ff 100%)}
+  .deal__bloom{display:none}   /* the travel-web bloom, in sky light */
+  /* the title starts in the middle, rises to the top as the first card comes in, and stays there over the cards */
+  .deal__title{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;padding:calc(var(--cut) + 3svh) 20px 0;   /* clear of the slanted top edge */text-align:center;pointer-events:none}
+  .deal__title h2{font-weight:600;font-size:clamp(36px,4.4vw,64px);line-height:1.05;letter-spacing:-.045em;color:var(--ink);will-change:translate,scale;transform-origin:50% 0;
+                  --k:clamp(0,var(--p) * 9,1);translate:0 calc((1 - var(--k)) * 30svh);scale:calc(1 - var(--k) * .3)}
+  .deal__title h2 em{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-weight:400;letter-spacing:-.015em;font-size:1.1em;color:var(--ink);
+                     padding:0 .14em 0 .1em;background:linear-gradient(transparent 52%,var(--blue) 52%,var(--blue) 86%,transparent 86%)}
+  .deal__light{position:absolute;left:50%;top:50%;width:68vmax;height:68vmax;margin:-34vmax 0 0 -34vmax;opacity:0;pointer-events:none;will-change:transform,opacity;
+               background:radial-gradient(circle closest-side,rgba(220,236,255,.7) 0%,rgba(140,190,240,.35) 38%,transparent 70%)}
+  /* the light that follows the cards stays; it fades out toward the top of the pane so it never ends in a hard line */
+  .deal__lightwrap{position:absolute;inset:0;pointer-events:none;-webkit-mask-image:linear-gradient(transparent 0%,#000 38%);mask-image:linear-gradient(transparent 0%,#000 38%)}
+  .deal__origin{position:absolute;top:50%;left:50%;width:0;height:0;pointer-events:none;transform-style:preserve-3d}
+  .deal-el{position:absolute;top:0;left:0;will-change:transform;transform-style:preserve-3d;visibility:hidden}
+  .deal-3d,.deal-strip{transform-style:preserve-3d}
+  .deal-strip{position:absolute;top:0;height:100%}
+  .deal-slice{position:absolute;top:0;height:100%;overflow:hidden;border-radius:var(--radius)}
+  .deal-flat{overflow:hidden;border-radius:var(--radius);box-shadow:0 30px 60px -40px rgba(18,21,79,.45);outline:1px solid rgba(220,227,245,.9);outline-offset:-1px}
+  .deal-lit{--deal-bg:var(--tint);--deal-ink:var(--tint-ink)}   /* in flight the cards stay pale (a brand-blue card clashed with the sky blue) */
+  .deal-shade{pointer-events:none;background:var(--shade)}
+  .deal-edge-r{pointer-events:none;background:linear-gradient(270deg,var(--shade),transparent 45%)}
+  .deal-edge-l{pointer-events:none;background:linear-gradient(90deg,var(--shade),transparent 45%)}
+  .deal-shade,.deal-edge-r,.deal-edge-l,.deal-lit{opacity:0}
+  .deal-card{height:100%;width:100%;background:var(--deal-bg,#fff);color:var(--deal-ink,var(--ink));container-type:size}
+  .deal-card__in{height:100%;display:flex;flex-direction:column;padding:6cqw 6.5cqw}
+  .deal-head{display:flex;align-items:center;gap:4cqw}
+  .deal-ico{flex:none;display:grid;place-items:center;width:12cqw;height:12cqw;border-radius:3.6cqw;background:var(--deal-ico-bg,rgba(44,100,242,.09));color:var(--deal-ico,var(--blue))}
+  .deal-ico svg{width:6.2cqw;height:6.2cqw;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .deal-card h3{font-size:6cqw;line-height:1.1;letter-spacing:-.02em;font-weight:600}
+  .deal-card p{margin-top:3cqw;font-size:4cqw;line-height:1.35;color:var(--deal-mute,var(--body));max-width:92%}
+  .deal__source{position:relative;z-index:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;max-width:1200px;margin:0 auto;padding:30svh 24px 10svh}
+  .deal__source li{padding:22px;border-radius:24px;background:#fff;height:340px;container-type:size}
+  .deal.is-ready .deal__source{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0 0 0 0)}
+
+  /* the small piece of product on each card: sits at the bottom, plays once when its card lands */
+  .ui{margin-top:auto;display:flex;flex-direction:column;gap:2.6cqw;color:var(--ink)}
+  .ui .r{display:flex;align-items:center;gap:3cqw;padding:3.2cqw 3.6cqw;border-radius:3.6cqw;background:var(--soft);border:1px solid var(--line)}
+    .ui .r b{font-size:3.7cqw;font-weight:600} .ui .r small{display:block;font-size:3.1cqw;color:var(--muted);margin-top:.6cqw}
+    .ui .g{flex:1;min-width:0}
+  .ui .amt{font-size:3.8cqw;font-weight:600;font-variant-numeric:tabular-nums}
+  .chip{font:600 3cqw/1 var(--f);padding:1.8cqw 2.4cqw;border-radius:999px;white-space:nowrap;display:inline-flex;align-items:center;gap:1.2cqw;background:#e3f6ec;color:#127245}
+  .chip svg{width:3cqw;height:3cqw;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+  .chip svg path{stroke-dasharray:20;stroke-dashoffset:20}
+  .pop{opacity:0;transform:scale(.6)}
+  .on .pop{opacity:1;transform:none;transition:opacity .3s ease .25s,transform .6s cubic-bezier(.34,1.56,.64,1) .25s}
+  .on .chip svg path{stroke-dashoffset:0;transition:stroke-dashoffset .45s ease .55s}
+  /* approvals */
+  .chain{display:flex;align-items:center;padding:1cqw 1cqw 0}
+  .chain .n{display:flex;flex-direction:column;align-items:center;gap:1.4cqw;font-size:3cqw;color:var(--muted)}
+  .chain i{width:9cqw;height:9cqw;border-radius:50%;display:grid;place-items:center;font:600 3cqw/1 var(--f);font-style:normal;background:#fff;border:1px solid var(--line);color:var(--ink);transition:background .4s,color .4s,border-color .4s}
+  .chain .l{flex:1;height:2px;margin:0 2cqw 5cqw;background:linear-gradient(var(--blue),var(--blue)) left/0 100% no-repeat,var(--line)}
+  .on .chain .n.d i{background:var(--blue);border-color:var(--blue);color:#fff}
+  .on .chain .n.d2 i{transition-delay:.55s}
+  .on .chain .l.f{background-size:100% 100%;transition:background-size .4s ease .2s}
+  .on .chain .n.w i{animation:ping 1.8s ease-out .9s 2}
+  @keyframes ping{0%{box-shadow:0 0 0 0 rgba(44,100,242,.45)}100%{box-shadow:0 0 0 2.6cqw rgba(44,100,242,0)}}
+  .toggle{width:10cqw;height:5.8cqw;border-radius:999px;background:#d6dcec;position:relative;flex:none;transition:background .3s}
+  .toggle::after{content:"";position:absolute;left:.7cqw;top:.7cqw;width:4.4cqw;height:4.4cqw;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+  .on .toggle{background:var(--blue);transition-delay:.9s} .on .toggle::after{transform:translateX(4.2cqw);transition-delay:.9s}
+  /* budget */
+  .bar{height:2.4cqw;border-radius:99px;background:var(--line);overflow:hidden;margin-top:2cqw}
+  .bar span{display:block;height:100%;width:62%;border-radius:inherit;background:var(--blue);transform:scaleX(0);transform-origin:left}
+  .on .bar span{transform:none;transition:transform 1.4s cubic-bezier(.2,.7,.2,1) .2s}
+  .duo{display:grid;grid-template-columns:1fr 1fr;gap:2.6cqw}
+  .duo .r{flex-direction:column;align-items:flex-start;gap:.6cqw} .duo .r small{margin:0}
+  /* billing */
+  .rc{position:relative;padding:.6cqw 3.6cqw;border-radius:3.6cqw;background:var(--soft);border:1px solid var(--line)}
+  .rc div{display:flex;justify-content:space-between;padding:2.2cqw 0;font-size:3.4cqw;border-bottom:1px dashed var(--line);font-variant-numeric:tabular-nums}
+  .rc div:last-child{border:0;font-weight:600}
+  .stamp{position:absolute;right:-1cqw;top:-11cqw;padding:1.6cqw 2.2cqw;border:2px solid #127245;border-radius:2cqw;color:#127245;background:rgba(255,255,255,.94);
+         font:700 2.6cqw/1.1 var(--f);letter-spacing:.06em;text-transform:uppercase;text-align:center;opacity:0;transform:rotate(-14deg) scale(1.6)}
+  .on .stamp{opacity:1;transform:rotate(-8deg) scale(1);transition:opacity .2s ease .5s,transform .45s cubic-bezier(.34,1.56,.64,1) .5s}
+  /* inventory */
+  .inv{display:grid;grid-template-columns:repeat(3,1fr);gap:2.6cqw}
+  .inv .r{flex-direction:column;align-items:flex-start;gap:2cqw}
+  .inv .r svg{width:6cqw;height:6cqw;fill:none;stroke:var(--blue);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .air{display:flex;gap:1cqw} .air img{width:6.4cqw;height:6.4cqw;border-radius:1.6cqw;display:block}
+  @media (prefers-reduced-motion:reduce){ .deal-el *{transition:none !important;animation:none !important} }
+
+  /* ---------- section 3: numbers — one big figure, five beside it; counts once on arrival ---------- */
+  .nums{position:relative;z-index:1;margin-top:-6vw;padding:calc(6vw + clamp(70px,7vw,110px)) clamp(18px,5vw,64px) clamp(70px,7vw,110px);
+        background:var(--soft)}
+  .nums__in{max-width:1120px;margin:0 auto;display:grid;grid-template-columns:repeat(12,1fr);column-gap:24px}
+  .nums h2{grid-column:1 / span 6;align-self:end;font-weight:600;font-size:clamp(32px,3.4vw,48px);line-height:1.02;letter-spacing:-.045em;color:var(--ink)}
+  .nums h2 em{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-weight:400;letter-spacing:-.015em;font-size:1.1em;
+              padding:0 .14em 0 .1em;background:linear-gradient(transparent 52%,var(--blue) 52%,var(--blue) 86%,transparent 86%)}
+  .big{grid-column:7 / span 6;align-self:end;justify-self:end;text-align:right}
+  .big dd{font-weight:600;font-size:clamp(64px,7.2vw,112px);line-height:.86;letter-spacing:-.06em;color:var(--ink);font-variant-numeric:tabular-nums}
+  .big dt{margin-top:10px;font-size:clamp(15px,1.1vw,17px);color:var(--body)}
+  .sfx{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-weight:400;letter-spacing:-.01em;color:var(--blue);margin-left:.04em}
+  .row5{grid-column:1 / -1;margin-top:clamp(40px,5vw,64px);display:grid;grid-template-columns:repeat(5,1fr)}
+  .row5 div{position:relative;padding:18px 22px 0 0}
+  .row5 div::before{content:"";position:absolute;left:0;right:22px;top:0;height:1px;background:var(--line)}
+  .row5 div::after{content:"";position:absolute;left:0;right:22px;top:0;height:1px;background:var(--blue);transform:scaleX(0);transform-origin:left}
+  .row5 dd{font-weight:600;font-size:clamp(28px,2.6vw,40px);line-height:1;letter-spacing:-.045em;color:var(--ink);font-variant-numeric:tabular-nums}
+  .row5 dt{margin-top:8px;font-size:14px;color:var(--muted)}
+  .nums [data-n]{opacity:0;transform:translateY(14px)}
+  .nums.on [data-n]{opacity:1;transform:none;transition:opacity .7s ease,transform 1s cubic-bezier(.16,1,.3,1)}
+  .nums.on .row5 div::after{transform:scaleX(1);transition:transform 1.2s cubic-bezier(.2,.7,.2,1)}
+  .nums.on .row5 div:nth-child(1)::after{transition-delay:.25s} .nums.on .row5 div:nth-child(2)::after{transition-delay:.35s}
+  .nums.on .row5 div:nth-child(3)::after{transition-delay:.45s} .nums.on .row5 div:nth-child(4)::after{transition-delay:.55s}
+  .nums.on .row5 div:nth-child(5)::after{transition-delay:.65s}
+  .nums.on .row5 div:nth-child(1) [data-n]{transition-delay:.25s} .nums.on .row5 div:nth-child(2) [data-n]{transition-delay:.35s}
+  .nums.on .row5 div:nth-child(3) [data-n]{transition-delay:.45s} .nums.on .row5 div:nth-child(4) [data-n]{transition-delay:.55s}
+  .nums.on .row5 div:nth-child(5) [data-n]{transition-delay:.65s}
+  @media (max-width:900px){
+    .nums h2,.big{grid-column:1 / -1;justify-self:start;text-align:left}
+    .big{margin-top:44px}
+    .row5{grid-template-columns:1fr 1fr;row-gap:34px}
+  }
+  @media (prefers-reduced-motion:reduce){.nums [data-n],.nums .row5 div::after{opacity:1;transform:none;transition:none}}
+
+  /* ---------- sections 4–6 share one heading style (as "Used by the leaders" and the numbers) ---------- */
+  .hs{font-weight:600;font-size:clamp(36px,4.4vw,64px);line-height:1.02;letter-spacing:-.045em;color:var(--ink)}
+  .hs em{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-weight:400;letter-spacing:-.015em;font-size:1.1em;
+         padding:0 .14em 0 .1em;background:linear-gradient(transparent 52%,var(--blue) 52%,var(--blue) 86%,transparent 86%)}
+  .lede{margin-top:16px;font-size:clamp(16px,1.3vw,19px);line-height:1.5;color:var(--body);max-width:34ch}
+
+  /* ---------- one sky behind everything after the flight: it keeps changing as you scroll, no section has its own backdrop ---------- */
+  #journey{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:var(--j0,#f6f8ff)}
+  #journey .grad{position:absolute;inset:0;background:linear-gradient(180deg,var(--j0) 0%,var(--j1) 55%,var(--j2) 100%)}
+  #journey .pf{position:absolute;left:0;top:0;height:auto;max-width:none;opacity:0;will-change:transform,opacity}
+  #journey .glow{position:absolute;left:50%;bottom:-35vh;width:140vw;height:90vh;translate:-50% 0;border-radius:50%;opacity:var(--jg,0);
+                 background:radial-gradient(closest-side,rgba(255,222,190,.9),rgba(255,234,216,.4) 55%,rgba(255,240,230,0))}
+  .deal,.nums,.app,.close{background:transparent !important}
+  .deal{clip-path:none}
+  .deal__night{background:none}
+
+  /* ---------- section 5: get the app — a real phone; scroll walks through the trip, each screen pushes in like the app does ---------- */
+  .app{position:relative;z-index:1}   /* not pinned: the page scrolls past at normal speed, the phone plays on its own */
+  .app__pin{min-height:min(100vh,900px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,90px);align-items:center;
+            padding:clamp(70px,8vw,120px) clamp(18px,6vw,90px);max-width:1320px;margin:0 auto}
+  .steps5{list-style:none;margin-top:clamp(26px,3.4vh,40px);position:relative;padding-left:26px}
+  .steps5::before,.steps5::after{content:"";position:absolute;left:0;top:10px;bottom:10px;width:2px;border-radius:2px;background:rgba(18,21,79,.12)}
+  .steps5::after{background:var(--blue);bottom:auto;height:calc((100% - 20px) * var(--fill,0));transition:height .8s cubic-bezier(.16,1,.3,1)}
+  .steps5 li{padding:9px 0;color:rgba(18,21,79,.42);transition:color .4s;cursor:pointer}
+  .steps5 li:hover{color:rgba(18,21,79,.7)}
+  .steps5 b{display:block;font-size:clamp(17px,1.5vw,21px);font-weight:600;letter-spacing:-.015em}
+  .steps5 small{display:grid;grid-template-rows:0fr;font-size:15px;line-height:1.45;color:var(--body);transition:grid-template-rows .5s cubic-bezier(.16,1,.3,1),opacity .4s;opacity:0}
+  .steps5 small span{overflow:hidden}
+  .steps5 li.on{color:var(--ink)} .steps5 li.on small{grid-template-rows:1fr;opacity:1;padding-top:4px}
+  .stores{margin-top:clamp(22px,3.4vh,34px);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .stores img{height:42px;width:auto;display:block}
+  .stores .qr{width:42px;height:42px;border-radius:8px;background:#fff;padding:3px;box-shadow:0 0 0 1px var(--line)}
+
+  /* the phone: titanium band, thin black glass edge, side buttons, glare — sized from its height */
+  .stage5{--H:min(640px,74vh);position:relative;justify-self:center;height:var(--H);aspect-ratio:1206/2622;perspective:1600px}
+  .stage5::after{content:"";position:absolute;left:-18%;right:-18%;bottom:-5%;height:9%;border-radius:50%;background:radial-gradient(closest-side,rgba(18,21,79,.32),transparent);filter:blur(10px);z-index:-1}
+  .iph{position:absolute;inset:calc(var(--H) * -.012) calc(var(--H) * -.026);border-radius:calc(var(--H) * .085);transform-style:preserve-3d;will-change:transform;
+       background:linear-gradient(105deg,#7d7f86 0%,#c9cbd1 8%,#eceef1 16%,#a4a6ad 30%,#d9dbe0 52%,#8d9097 74%,#e3e5e9 90%,#7b7e85 100%);
+       padding:calc(var(--H) * .0055);
+       box-shadow:inset 0 0 0 1px rgba(255,255,255,.5),0 60px 90px -50px rgba(18,21,79,.6),0 30px 40px -30px rgba(18,21,79,.35)}
+  .iph::before,.iph::after{content:"";position:absolute;width:calc(var(--H) * .006);border-radius:2px;background:linear-gradient(90deg,#8a8c93,#d5d7dc,#8a8c93)}
+  .iph::before{left:calc(var(--H) * -.005);top:21%;height:6%;box-shadow:0 calc(var(--H) * .085) 0 #a9abb1,0 calc(var(--H) * .16) 0 #a9abb1}   /* action + volume */
+  .iph::after{right:calc(var(--H) * -.005);top:29%;height:10%}                                                                          /* side button */
+  .iph__glass{position:relative;height:100%;border-radius:calc(var(--H) * .08);background:#050507;padding:calc(var(--H) * .0115);overflow:hidden}
+  .iph__screen{position:relative;height:100%;border-radius:calc(var(--H) * .069);overflow:hidden;background:#fff}
+  .iph__screen .scr{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:translateX(100%);transition:transform .6s cubic-bezier(.32,.72,0,1),filter .6s}
+  .iph__screen .scr.on{transform:none;z-index:2;box-shadow:-20px 0 40px rgba(0,0,0,.12)}
+  .iph__screen .scr.past{transform:translateX(-28%);filter:brightness(.88)}
+  .iph__glare{position:absolute;inset:0;border-radius:inherit;z-index:3;pointer-events:none;
+              background:linear-gradient(115deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,.06) 28%,rgba(255,255,255,0) 42%)}
+
+  /* ---------- section 6: the close — one large line, two clear buttons, the licences quiet in the footer ---------- */
+  .close{position:relative;z-index:1;padding:clamp(60px,7vw,110px) clamp(18px,5vw,64px) 0;overflow:hidden}
+  /* the ending: a brand-blue panel the jet leaves through, the same jet as the opening flight, seen from above */
+  /* straight on the page background: no panel of its own */
+  .endcard{position:relative;max-width:1240px;margin:0 auto;padding:clamp(40px,5vw,80px) 0 0;display:flex;justify-content:center;text-align:center}
+  .endcard__copy{position:relative;z-index:2;max-width:none;display:flex;flex-direction:column;align-items:center}
+  .endcard__sky{position:absolute;inset:0 -6vw;z-index:1;pointer-events:none;overflow:hidden}
+  .endjet{position:absolute;left:var(--jx,72%);top:var(--jy,60%);width:clamp(180px,19vw,270px);height:auto;translate:-50% -50%;rotate:38deg;
+          filter:drop-shadow(-26px 40px 24px rgba(18,21,79,.22));will-change:left,top}
+  .trail{position:absolute;left:0;top:0;width:200%;height:3px;transform-origin:0 50%;border-radius:3px;opacity:.85;
+         background:linear-gradient(90deg,rgba(44,100,242,0),rgba(44,100,242,.35));
+         translate:var(--tx,0) var(--ty,0);rotate:-52deg;scale:var(--ts,0) 1}
+  .close .big6{font-weight:600;font-size:clamp(36px,4.4vw,62px);line-height:1;letter-spacing:-.045em;color:var(--ink)}
+  .close .big6 em{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-weight:400;letter-spacing:-.015em;font-size:1.1em;padding:0 .14em 0 .1em;color:var(--ink);background:linear-gradient(transparent 52%,var(--blue) 52%,var(--blue) 86%,transparent 86%)}
+  .close .lede{margin:16px 0 0;color:var(--body)}
+  .cta{margin-top:32px;display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+  .cta a{display:inline-flex;align-items:center;gap:10px;height:52px;padding:0 22px 0 18px;border-radius:16px;font-weight:600;font-size:15.5px;text-decoration:none;
+         transition:transform .35s cubic-bezier(.16,1,.3,1),background .3s}
+  .cta a:hover{transform:translateY(-3px)} .cta a:active{transform:scale(.98)}
+  .cta svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .cta .p{background:var(--blue);color:#fff;box-shadow:0 18px 34px -18px rgba(44,100,242,.8)}
+  .cta .s{background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--line),0 14px 30px -22px rgba(18,21,79,.4)}
+  .cta .s:hover{background:#f9fbff}
+  .cta small{font-weight:500;opacity:.7;margin-left:-4px}
+  /* footer: brand and line on the left, three short link columns, the licences as one quiet strip, then the base line */
+  .foot{margin:clamp(110px,12vw,160px) auto 0;max-width:1240px;border-top:1px solid var(--line);padding:clamp(44px,5vw,64px) 0 28px;text-align:left}
+  .foot__top{display:grid;grid-template-columns:1.6fr repeat(3,1fr);gap:40px}
+  .foot__logo{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-weight:700;font-size:20px;letter-spacing:-.02em}
+  .foot__logo img{height:28px;width:auto}
+  .foot__brand p{margin-top:14px;max-width:24rem;font-size:15px;line-height:1.5;color:var(--body)}
+  .foot__social{margin-top:22px;display:flex;gap:8px}
+  .foot__social a{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#fff;box-shadow:0 0 0 1px var(--line);color:var(--ink);transition:color .25s,box-shadow .25s,transform .25s}
+  .foot__social a:hover{color:var(--blue);box-shadow:0 0 0 1px var(--blue);transform:translateY(-2px)}
+  .foot__social svg{width:17px;height:17px;fill:currentColor}
+  .foot__col{display:flex;flex-direction:column;gap:12px}
+  .foot__col h3{font-size:13px;font-weight:600;color:var(--muted);margin-bottom:4px}
+  .foot__col a{color:var(--ink);text-decoration:none;font-size:15px;font-weight:500;width:max-content} .foot__col a:hover{color:var(--blue)}
+  .lic{list-style:none;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:18px 28px;margin-top:clamp(44px,5vw,64px);padding:22px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .lic li{display:flex;align-items:center;gap:10px}
+  .lic img{height:24px;width:auto;filter:brightness(0);opacity:.4}
+  .lic li:nth-child(2) img,.lic li:nth-child(5) img{height:17px}
+  .lic span{font-size:12px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+  .foot__base{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px 24px;padding-top:20px;font-size:12.5px;color:var(--muted)}
+  .credit a{color:inherit}
+  .rv{opacity:0;transform:translateY(18px);transition:opacity .8s ease,transform 1s cubic-bezier(.16,1,.3,1)} .rv.in{opacity:1;transform:none}
+
+  @media (max-width:900px){
+    .endcard{padding:20px 0 0} .endjet{width:150px}
+    .app__pin{grid-template-columns:1fr;grid-template-rows:auto 1fr;gap:10px;padding:70px 22px 60px;text-align:center;align-content:start}
+    .app__pin .lede,.app__pin .stores{display:none}
+    .app__pin .hs{font-size:34px}
+    .steps5{padding-left:0;margin-top:10px;min-height:84px} .steps5::before,.steps5::after{display:none}
+    .steps5 li{display:none} .steps5 li.on{display:block}
+    .stage5{--H:min(56vh,520px);align-self:center}
+    .iph__screen .scr.on{box-shadow:none}
+    .foot__top{grid-template-columns:repeat(3,1fr);gap:32px 20px} .foot__brand{grid-column:1 / -1} .lic{justify-content:flex-start} .foot__base{flex-direction:column}
+  }
+  @media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}}
+
+  /* ---------- calm content after the scene ---------- */
+  .after{position:relative;z-index:2;background:var(--soft);padding:40px clamp(18px,5vw,64px) 120px;margin-top:-1px}
+  .eyebrow{font:600 13px/1 var(--f);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:center}
+  .logos{display:flex;flex-wrap:wrap;justify-content:center;gap:26px 46px;margin:26px auto 0;max-width:1100px;align-items:center}
+  .logos img{height:34px;width:auto;filter:grayscale(1);opacity:.65}
+  .after h2{font-size:clamp(30px,4vw,54px);letter-spacing:-.02em;text-align:center;margin-top:110px;line-height:1.05}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:1100px;margin:44px auto 0}
+  .card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:26px}
+  .card h3{font-size:19px}
+  .card p{margin-top:8px;color:var(--body);font-size:15px;line-height:1.5}
+
+  @media (max-width:820px){
+    .grid{grid-template-columns:1fr}
+  }
+  @media (prefers-reduced-motion:reduce){ #track{height:100vh} }
+</style>
+<style id="portfolio-redact">.nums dd,#s-num li b{filter:blur(9px);user-select:none}</style>
+
+<style>/* portfolio copy */ #numbers{display:none!important}</style>
+</head>
+<body>
+<div id="journey" aria-hidden="true"><div class="grad"></div><div class="glow"></div></div>
+<header class="top" id="top">
+  <a href="#"><img class="logo-w" src="../assets/logos/brand-logo-white.svg" alt="Travel"><img class="logo-c" src="../assets/logos/brand-logo-color.svg" alt=""></a>
+  <a class="pill" href="#start">Get started</a>
+</header>
+
+<div id="track">
+  <div id="stage">
+    <div id="sky" class="layer"></div>
+    <canvas id="gl" class="layer"></canvas>
+    <div id="mist"></div>
+    <div id="hero" class="hero">
+      <div class="hero__head">
+        <div class="hero__title">
+          <h1>Business travel,<br><em>above it all.</em></h1>
+        </div>
+        <p class="hero__lede">Book flights and hotels for your whole team, within your policies.</p>
+      </div>
+      <form class="search" id="search" novalidate aria-label="Search trips">
+            <div class="search__card">
+            <div class="search__top">
+              <div class="tabs" role="tablist" aria-label="What are you booking?">
+                <button type="button" role="tab" class="tab is-active" aria-selected="true" data-tab="flight">
+                  <svg viewBox="72 7 616 616" style="stroke-width:44" aria-hidden="true"><path d="M232 251H605A57.5 57.5 0 0 1 605 366H470L290 543H256Q232 543 243 521L310 366H195Q160 366 148 333L107 205Q97 177 127 177H160Q185 177 198 199Z"/><path d="M323 251L262 128Q245 87 285 87H318Q330 87 340 97L492 251"/></svg>
+                  Flight</button>
+                <button type="button" role="tab" class="tab" aria-selected="false" data-tab="hotel">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/><path d="M9 21V8a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v13"/><path d="M5 10h1.5"/><path d="M5 13h1.5"/><path d="M5 16h1.5"/><path d="M11.5 10v4"/><path d="M14.5 10v4"/><path d="M11.5 12h3"/><path d="M12 21v-3.5h2V21"/></svg>
+                  Hotel</button>
+                <button type="button" role="tab" class="tab" aria-selected="false" data-tab="car">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v5a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M6 10l1.2-3.6A2 2 0 0 1 9.1 5h5.8a2 2 0 0 1 1.9 1.4L18 10"/><path d="M4.5 9.5 3 9"/><path d="M19.5 9.5 21 9"/><path d="M7.5 13.5h2"/><path d="M14.5 13.5h2"/></svg>
+                  Car rental</button>
+                <button type="button" role="tab" class="tab" aria-selected="false" data-tab="extra">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.0Q12.63 4.87 15.5 5.5Q12.63 6.13 12 9.0Q11.37 6.13 8.5 5.5Q11.37 4.87 12 2.0Z"/><path d="M18 9.0Q18.63 11.87 21.5 12.5Q18.63 13.13 18 16.0Q17.37 13.13 14.5 12.5Q17.37 11.87 18 9.0Z"/><path d="M7 12.5Q7.72 15.78 11 16.5Q7.72 17.22 7 20.5Q6.28 17.22 3 16.5Q6.28 15.78 7 12.5Z"/></svg>
+                  Extra services</button>
+                <span class="tabs__ink" aria-hidden="true"></span>
+              </div>
+            </div>
+  
+            <div class="search__panes">
+              <!-- Flight -->
+              <div class="pane is-active" data-pane="flight" role="tabpanel">
+                <div class="fields">
+                  <div class="field field--od">
+                    <div class="field__cell combo" data-combo="from">
+                      <svg class="field__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 22h20"/><path d="M6.4 17.4 3 14l2-1 3 1.5L12 12 6 7l2.5-1 7.5 4 3.5-1.8a1.9 1.9 0 0 1 1.7 3.4L7.9 18a1.5 1.5 0 0 1-1.5-.6z"/></svg>
+                      <span class="field__label" id="lbl-from">From</span>
+                      <input id="from" name="from" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="list-from" aria-labelledby="lbl-from" value="Riyadh" data-code="RUH" />
+                      <span class="field__code">RUH</span>
+                      <ul class="combo__list" id="list-from" role="listbox" hidden></ul>
+                    </div>
+                    <button type="button" class="swap" aria-label="Swap origin and destination">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg>
+                    </button>
+                    <div class="field__cell combo" data-combo="to">
+                      <svg class="field__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 22h20"/><path d="M3.8 9.4 4 5l2 .6 1.5 3 4 1.2L11 3l2.4.8 2.6 8 3.9 1.1a1.9 1.9 0 0 1-1 3.6L4.9 12.7a1.5 1.5 0 0 1-1.1-1.3z"/></svg>
+                      <span class="field__label" id="lbl-to">To</span>
+                      <input id="to" name="to" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="list-to" aria-labelledby="lbl-to" placeholder="Where to?" />
+                      <span class="field__code"></span>
+                      <ul class="combo__list" id="list-to" role="listbox" hidden></ul>
+                    </div>
+                  </div>
+                  <div class="field field--dates">
+                    <label class="field__cell">
+                      <svg class="field__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="field__label">Depart</span>
+                      <span class="field__value" data-date-label>Add date</span><input class="date-native" type="date" name="depart" required />
+                    </label>
+                    <label class="field__cell" data-return>
+                      <svg class="field__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="field__label">Return</span>
+                      <span class="field__value" data-date-label>Add date</span><input class="date-native" type="date" name="return" />
+                    </label>
+                    <button type="button" class="cell-x" data-clear-return aria-label="Remove return flight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                  </div>
+                  <div class="field field--pax">
+                    <button type="button" class="field__cell pax-toggle" aria-expanded="false" aria-controls="pax">
+                      <svg class="field__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg><span class="field__label">Travellers</span>
+                      <span class="field__value"><span data-pax-label>1 traveller</span><span class="field__sub" data-cabin-label>Economy</span></span>
+                    </button>
+                    <div class="pax" id="pax" hidden role="dialog" aria-label="Travellers and cabin class">
+                      <p class="pax__title">Travellers</p>
+                      <div class="pax__group">
+                        <div class="pax__row"><div class="pax__who"><b>Adults</b><small>12+ years</small></div><div class="stepper" data-key="adults"><button type="button" aria-label="Fewer adults"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><output>1</output><button type="button" aria-label="More adults"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button></div></div>
+                        <div class="pax__row"><div class="pax__who"><b>Children</b><small>2–11 years</small></div><div class="stepper" data-key="children"><button type="button" aria-label="Fewer children"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><output>0</output><button type="button" aria-label="More children"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button></div></div>
+                        <div class="pax__row"><div class="pax__who"><b>Infants</b><small>Under 2</small></div><div class="stepper" data-key="infants"><button type="button" aria-label="Fewer infants"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><output>0</output><button type="button" aria-label="More infants"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button></div></div>
+                      </div>
+                      <p class="pax__title">Cabin class</p>
+                      <div class="pax__cabin" role="radiogroup" aria-label="Cabin class">
+                        <label><input type="radio" name="cabin" value="Economy" checked /><span>Economy</span></label>
+                        <label><input type="radio" name="cabin" value="Business" /><span>Business</span></label>
+                        <label><input type="radio" name="cabin" value="First" /><span>First</span></label>
+                      </div>
+                      <div class="pax__saved">
+                        <label class="pax__find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="search" placeholder="Find a traveller" aria-label="Find a traveller" autocomplete="off" /></label>
+                        <ul class="pax__people" aria-label="Saved travellers"></ul>
+                      </div>
+                      <button type="button" class="btn btn--primary btn--block pax__done"><span>Done</span></button>
+                    </div>
+                  </div>
+
+                </div>
+                <div class="legs" hidden>
+                  <div class="legs__list"></div>
+                </div>
+
+              </div>
+              <!-- Hotel -->
+              <div class="pane" data-pane="hotel" role="tabpanel" hidden>
+                <div class="fields">
+                  <label class="field field__cell field--grow"><span class="field__label">Destination</span><input name="city" placeholder="City or hotel" /></label>
+                  <div class="field field--dates">
+                    <label class="field__cell"><span class="field__label">Check-in</span><span class="field__value" data-date-label>Add date</span><input class="date-native" type="date" name="checkin" /></label>
+                    <label class="field__cell"><span class="field__label">Check-out</span><span class="field__value" data-date-label>Add date</span><input class="date-native" type="date" name="checkout" /></label>
+                  </div>
+                  <label class="field field__cell"><span class="field__label">Guests</span>
+                    <select name="guests"><option>1 guest · 1 room</option><option>2 guests · 1 room</option><option>2 guests · 2 rooms</option><option>3 guests · 2 rooms</option></select></label>
+                </div>
+              </div>
+              <!-- Car -->
+              <div class="pane" data-pane="car" role="tabpanel" hidden>
+                <div class="fields">
+                  <label class="field field__cell field--grow"><span class="field__label">Pick-up</span><input name="pickup" placeholder="Airport, city or address" /></label>
+                  <div class="field field--dates">
+                    <label class="field__cell"><span class="field__label">From</span><span class="field__value" data-date-label>Add date</span><input class="date-native" type="date" name="carFrom" /></label>
+                    <label class="field__cell"><span class="field__label">Until</span><span class="field__value" data-date-label>Add date</span><input class="date-native" type="date" name="carTo" /></label>
+                  </div>
+                  <label class="field field__cell"><span class="field__label">Car type</span>
+                    <select name="carType"><option>Any</option><option>Sedan</option><option>SUV</option><option>Van, 7+ seats</option><option>With driver</option></select></label>
+                </div>
+              </div>
+              <!-- Extras -->
+              <div class="pane" data-pane="extra" role="tabpanel" hidden>
+                <div class="fields">
+                  <label class="field field__cell field--grow"><span class="field__label">Service</span>
+                    <select name="service"><option>Visa services</option><option>Travel insurance</option><option>Airport reception</option><option>Executive lounge</option><option>Booking change</option></select></label>
+                  <label class="field field__cell"><span class="field__label">For travel on</span><span class="field__value" data-date-label>Add date</span><input class="date-native" type="date" name="extraDate" /></label>
+                </div>
+              </div>
+            </div>
+  
+
+            </div>
+            <div class="search__foot">
+              <div class="trip-add" data-only="flight">
+                <button type="button" class="trip-add__btn">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add return or multi-city</span>
+                </button>
+              </div>
+              <button class="search__go" type="submit">
+                <span class="search__icon"><svg class="i-search" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+                <svg class="i-plane" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12.5l19-8-5 16-4-6.5z"/></svg></span>
+                <span class="search__text">Search</span>
+              </button>
+            </div>
+            <p class="search__status" role="status" aria-live="polite"></p>
+          </form>
+      <div class="hint" aria-hidden="true"><span class="disc"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span><span>Scroll</span></div>
+    </div>
+    <div id="melt"></div>
+    <section id="leaders" aria-labelledby="leaders-title">
+      <ul class="marks"></ul>
+      <h2 id="leaders-title">Book, approve <em>and fly</em></h2>
+      <p>Book, approve, and manage every trip from one platform.</p>
+      <a class="go" href="#start">Get started <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    </section>
+  </div>
+</div>
+
+<section class="deal" id="platform" aria-labelledby="platform-title" data-deal
+  data-columns="3" data-aspect="0.8" data-phone-aspect="0.8" data-length="2.2" data-curl="100" data-ease="32" data-headroom="0.255" data-footroom="0.035" data-cut="0.06">
+  <div class="deal__pane">
+    <div class="deal__night" aria-hidden="true"></div>
+    <div class="deal__bloom" aria-hidden="true"></div>
+    <div class="deal__title"><h2 id="platform-title">We’ll get your team <em>flying</em></h2></div>
+    <ul class="deal__source" data-deal-source>
+      <li><div class="deal-head"><span class="deal-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span><h3>Within your policies</h3></div><p>Every request is checked against your travel policy.</p><div class="ui" aria-hidden="true"><div class="r"><div class="g"><b>Riyadh → London</b><small>Economy · 3 nights</small></div><span class="amt">SAR 3,240</span></div><div class="r"><div class="g"><b>Travel policy</b><small>Economy under 8 hours</small></div><span class="chip pop"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg>Within policy</span></div></div></li>
+      <li><div class="deal-head"><span class="deal-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg></span><h3>Approval flows</h3></div><p>Approval chains or auto-approve rules.</p><div class="ui" aria-hidden="true"><div class="chain"><span class="n d"><i>SA</i>Requester</span><span class="l f"></span><span class="n d d2"><i>MK</i>Manager</span><span class="l"></span><span class="n w"><i>FN</i>Finance</span></div><div class="r"><div class="g"><b>Auto-approve</b><small>Under SAR 2,000</small></div><span class="toggle"></span></div></div></li>
+      <li><div class="deal-head"><span class="deal-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/></svg></span><h3>No more paperwork</h3></div><p>Trips and purchases, with ERP integration.</p><div class="ui" aria-hidden="true"><div class="r"><div class="g"><b>Invoice · London trip</b><small>Created with the booking</small></div><span class="chip pop" style="background:#e8efff;color:var(--blue)">PDF</span></div><div class="r"><div class="g"><b>Your ERP</b><small>Posted automatically</small></div><span class="chip pop"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg>Synced</span></div></div></li>
+      <li><div class="deal-head"><span class="deal-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span><h3>Budgets and per diem</h3></div><p>Travel budgets and traveller’s per diem.</p><div class="ui" aria-hidden="true"><div class="r" style="display:block"><div style="display:flex;justify-content:space-between"><b>Sales team · Q4</b><b>62%</b></div><div class="bar"><span></span></div></div><div class="duo"><div class="r"><small>Remaining</small><b>SAR 48,300</b></div><div class="r"><small>Per diem</small><b>SAR 450 / day</b></div></div></div></li>
+      <li><div class="deal-head"><span class="deal-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg></span><h3>Billing and VAT</h3></div><p>Detailed billing, redeemable VAT, ZATCA compliant.</p><div class="ui" aria-hidden="true"><div class="rc"><span class="stamp">ZATCA<br>compliant</span><div><span>Flight</span><span>2,817.39</span></div><div><span>VAT 15%</span><span>422.61</span></div><div><span>Total, SAR</span><span>3,240.00</span></div></div></div></li>
+      <li><div class="deal-head"><span class="deal-ico" aria-hidden="true"><svg viewBox="72 7 616 616" style="stroke-width:44"><path d="M232 251H605A57.5 57.5 0 0 1 605 366H470L290 543H256Q232 543 243 521L310 366H195Q160 366 148 333L107 205Q97 177 127 177H160Q185 177 198 199Z"/><path d="M323 251L262 128Q245 87 285 87H318Q330 87 340 97L492 251"/></svg></span><h3>Airlines, hotels, cars</h3></div><p>And all the extras you need, robust and secure.</p><div class="ui" aria-hidden="true"><div class="inv"><div class="r"><span class="air"><img src="../assets/img/saudia.png" alt=""><img src="../assets/img/flynas.png" alt=""><img src="../assets/img/flyadeal.png" alt=""></span><b>Airlines</b></div><div class="r"><svg viewBox="0 0 24 24"><path d="M3 21V7l9-4 9 4v14"/><path d="M9 21v-5h6v5M8 10h.01M12 10h.01M16 10h.01"/></svg><b>Hotels</b></div><div class="r"><svg viewBox="0 0 24 24"><path d="M5 17h14M5 17a2 2 0 1 0 4 0M15 17a2 2 0 1 0 4 0M3 17v-4l2-5h14l2 5v4"/><path d="M3 13h18"/></svg><b>Cars</b></div></div><div class="r"><div class="g"><b>And the extras</b><small>Visa, eSIM, insurance</small></div></div></div></li>
+    </ul>
+  </div>
+</section>
+
+<section class="nums" id="numbers" aria-labelledby="numbers-title">
+  <div class="nums__in">
+    <h2 id="numbers-title">Our big step<br><em>in business travel</em></h2>
+    <dl class="big"></dl><dl class="row5"></dl>
+  </div>
+</section>
+
+<section class="app" id="app" aria-labelledby="app-title">
+  <div class="app__pin">
+    <div>
+      <h2 class="hs" id="app-title">Get the <em>app</em></h2>
+      <p class="lede">Request a trip, get it approved and fly, all from your phone.</p>
+      <ol class="steps5" id="steps5" aria-label="A trip in the app">
+        <li class="on" tabindex="0" role="button"><b>Search</b><small><span>Flights, hotels and cars in one place.</span></small></li>
+        <li tabindex="0" role="button"><b>Compare</b><small><span>Recommended and cheapest fares, side by side.</span></small></li>
+        <li tabindex="0" role="button"><b>Pick a fare</b><small><span>Baggage, cancellation and date change, clear before you choose.</span></small></li>
+        <li tabindex="0" role="button"><b>Review</b><small><span>See what your company covers, then confirm.</span></small></li>
+        <li tabindex="0" role="button"><b>Booked</b><small><span>Your e-tickets are on their way.</span></small></li>
+      </ol>
+      <div class="stores">
+        <a href="#" aria-label="Download on the App Store"><img src="../assets/img/badge-appstore.png" alt="" width="653" height="218" loading="lazy"></a>
+        <a href="#" aria-label="Get it on Google Play"><img src="../assets/img/badge-googleplay.png" alt="" width="653" height="218" loading="lazy"></a>
+      </div>
+    </div>
+    <div class="stage5"><div class="iph" id="phone5"><div class="iph__glass"><div class="iph__screen">
+      <img class="scr on" src="../assets/app/home.webp" alt="Travel app home: flight search from Riyadh to London, booking for the company">
+      <img class="scr" src="../assets/app/results.webp" alt="Flight results, Riyadh to London, with recommended and cheapest fares">
+      <img class="scr" src="../assets/app/fare.webp" alt="Select fare type: Light and Flex">
+      <img class="scr" src="../assets/app/review.webp" alt="Review your trip, with cabin upgrade and total">
+      <img class="scr" src="../assets/app/booked.webp" alt="Booking confirmed, with booking reference">
+      <span class="iph__glare" aria-hidden="true"></span>
+    </div></div></div></div>
+  </div>
+</section>
+
+<section class="close" id="start" aria-labelledby="cta-title">
+  <div class="endcard rv" id="endcard">
+   <div class="endcard__copy">
+  <h2 class="big6" id="cta-title">Start your <em>business trips</em></h2>
+  <p class="lede">From request to approval, all in one workflow.</p>
+  <div class="cta">
+    <a class="p" href="mailto:hello@example.com?subject=Join%20Travel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>Join <small>for free</small></a>
+    <a class="s" href="mailto:hello@example.com?subject=Book%20an%20Travel%20demo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10.5h17M8.5 3v4M15.5 3v4"/></svg>Book <small>a demo</small></a>
+  </div>
+   </div>
+  </div>
+  <footer class="foot">
+    <div class="foot__top">
+      <div class="foot__brand">
+        <a class="foot__logo" href="#top" aria-label="Travel home"><img src="../assets/logos/brand-logo-color.svg" alt=""><span>Travel</span></a>
+        <p>Book, approve, and manage every trip from one platform.</p>
+        <div class="foot__social"><a href="#" aria-label="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M4 2h16a2 2 0 012 2v16a2 2 0 01-2 2H4a2 2 0 01-2-2V4a2 2 0 012-2z M6 9.5h2.6V18H6z M7.3 5.6a1.5 1.5 0 110 3 1.5 1.5 0 010-3z M10.4 9.5h2.5v1.2c.5-.9 1.5-1.4 2.7-1.4 2.1 0 2.9 1.4 2.9 3.6V18h-2.6v-4.5c0-1.1-.4-1.8-1.3-1.8-1 0-1.6.7-1.6 1.9V18h-2.6z"/></svg></a><a href="#" aria-label="YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M2 8a4 4 0 014-4h12a4 4 0 014 4v8a4 4 0 01-4 4H6a4 4 0 01-4-4z M10 8.5v7l6-3.5z"/></svg></a><a href="#" aria-label="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7 2h10a5 5 0 015 5v10a5 5 0 01-5 5H7a5 5 0 01-5-5V7a5 5 0 015-5z M12 7.5a4.5 4.5 0 100 9 4.5 4.5 0 000-9z M17.6 5.2a1.2 1.2 0 100 2.4 1.2 1.2 0 000-2.4z"/></svg></a><a href="#" aria-label="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2a10 10 0 100 20 10 10 0 000-20z M13.3 20v-6.3h2.1l.4-2.6h-2.5V9.6c0-.8.3-1.3 1.4-1.3h1.2V6c-.3 0-1-.1-1.9-.1-2 0-3.2 1.2-3.2 3.3v1.9H8.7v2.6h2.1V20z"/></svg></a><a href="#" aria-label="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M3.5 3h5.2l4 5.7L17.6 3h2.6l-6.3 7.3L21 21h-5.2l-4.4-6.3L6 21H3.4l6.8-7.9z M7 4.7l9.7 14.6h1.2L8.2 4.7z"/></svg></a></div>
+      </div>
+      <nav class="foot__col" aria-label="Product"><h3>Product</h3><a href="#app">Mobile app</a><a href="#numbers">Why us</a><a href="#platform">Platform</a></nav>
+      <nav class="foot__col" aria-label="Company"><h3>Company</h3><a href="#">About us</a><a href="#">Corporate</a><a href="#">Community</a><a href="#start">Contact</a></nav>
+      <nav class="foot__col" aria-label="Help"><h3>Help</h3><a href="#">FAQ</a><a href="#">T&amp;C</a><a href="#">Privacy</a></nav>
+    </div>
+    
+    <div class="foot__base"><span>© 2026 All rights reserved</span><span class="credit">Aircraft model: “Gulfstream G650ER” by <a href="https://sketchfab.com/LucaMartina">Luca Martina</a>, <a href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span></div>
+  </footer>
+</section>
+
+
+<script src="js/card-deal.js?v=2"></script>
+<script>
+/* After the flight: one sky behind all sections (journey). 5: pinned real phone, scroll walks the five steps. 6: rises in once. */
+(()=>{ const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  // pulling past the top shows the page's own background: make it the sky colour at the top of the flight scene, and the page colour further down (so the bottom matches the footer)
+  { const root=document.documentElement, track=document.getElementById('track'), TOP='#3b65af';
+    const paint=()=>{ const top=scrollY < (track.offsetTop+track.offsetHeight)/2; root.style.backgroundColor=top?TOP:''; };
+    addEventListener('scroll',paint,{passive:true}); paint(); }
+  { const L=document.querySelector('.deal__light'); if(L){ const w=document.createElement('div'); w.className='deal__lightwrap'; L.before(w); w.appendChild(L); } }
+  const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)), sm=t=>t*t*(3-2*t);
+  const prog=el=>{ const r=el.getBoundingClientRect(); return clamp(-r.top/Math.max(1,r.height-innerHeight)); };
+
+  // the sky behind everything after the flight, continuing the flight scene in its own way: the hero's cloud puffs at three depths
+  // pass upward as you scroll (near ones faster), while the light moves on through the day. Scroll-linked only: nothing drifts by itself.
+  // Each look belongs to a section and holds while its middle is mid-screen; between two sections it blends.
+  const J=document.getElementById('journey');
+  const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), mix=(a,b,k)=>'rgb('+a.map((v,i)=>Math.round(v+(b[i]-v)*k)).join(',')+')';
+  const LOOKS=[
+    {el:'leaders', c:['#f6f8ff','#f6f8ff','#f6f8ff'], q:0, g:0},
+    {el:'platform',c:['#f6f8ff','#f6f8ff','#f6f8ff'], q:0, g:0},
+    {el:'numbers', c:['#f6f8ff','#f6f8ff','#f6f8ff'], q:0, g:0},
+    {el:'app',     c:['#f6f8ff','#f6f8ff','#f6f8ff'], q:0, g:0},
+    {el:'start',   c:['#f6f8ff','#f6f8ff','#f6f8ff'], q:0, g:0}];
+  LOOKS.forEach(L=>{ L.node=document.getElementById(L.el); L.rgb=L.c.map(hex); });
+  // puffs: [image, depth 0 far … 2 near, x as a share of the width, y in screens]; depth sets size, speed and strength
+  const DEPTH=[{w:.34,v:.22,o:.55},{w:.55,v:.5,o:.75},{w:.95,v:1.05,o:.9}];
+  const PUFFS=[[1,0,-.08,.1],[4,0,.62,.35],[2,0,.18,.75],[6,0,.78,1.05],[3,0,-.05,1.45],[5,0,.55,1.8],
+               [2,1,.6,.2],[5,1,-.18,.6],[1,1,.58,1.1],[6,1,-.12,1.55],[4,1,.4,1.95],
+               [3,2,-.35,.4],[6,2,.55,1.2],[1,2,-.3,2.0]];
+  const LOOP=2.4;   // screens before a puff comes round again
+  const pf=[].map(([n,d,x,y])=>{ const im=new Image(); im.className='pf'; im.alt=''; im.decoding='async'; im.src=`img/puff${n}.webp`; J.appendChild(im); return {im,d,x,y}; });
+  const startY=()=>{ const r=document.getElementById('platform').getBoundingClientRect(); return scrollY+r.top-innerHeight; };
+  function journey(){ const vh=innerHeight, vw=innerWidth, mid=scrollY+vh/2;
+    const at=LOOKS.map(L=>{ const r=L.node.getBoundingClientRect(); return scrollY+r.top+Math.min(r.height,vh*1.6)/2; });
+    let i=0; while(i<LOOKS.length-2 && mid>at[i+1]) i++;
+    const A=LOOKS[i], B=LOOKS[i+1], k=sm(clamp((mid-at[i])/Math.max(1,at[i+1]-at[i])));
+    for(let n=0;n<3;n++) J.style.setProperty('--j'+n,mix(A.rgb[n],B.rgb[n],k));
+    J.style.setProperty('--jg',(A.g+(B.g-A.g)*k).toFixed(3));
+    const Q=A.q+(B.q-A.q)*k, t=Math.max(0,scrollY-startY());
+    pf.forEach(P=>{ const D=DEPTH[P.d], w=D.w*Math.max(vw,vh*1.1), h=w/2, span=LOOP*vh+h;
+      let y=(P.y*vh - t*D.v) % span; if(y<0) y+=span; y-=h;   // wraps from the top back to below the screen
+      P.im.style.width=w.toFixed(0)+'px'; P.im.style.opacity=(Q*D.o).toFixed(3);
+      P.im.style.transform=`translate3d(${(P.x*vw).toFixed(0)}px,${y.toFixed(0)}px,0)`; }); }
+
+  // 5 — plays the five steps on its own while in view (no pinning, so it never holds the scroll); a click jumps to a step
+  const app=document.getElementById('app'), phone=document.getElementById('phone5'), scr=[...phone.querySelectorAll('.scr')], list=document.getElementById('steps5'), st=[...list.children];
+  const MS=2600; let cur=0, timer=0;
+  const show=i=>{ cur=i; list.style.setProperty('--fill',(i/4).toFixed(3));
+    scr.forEach((s,j)=>{ s.classList.toggle('on',j===i); s.classList.toggle('past',j<i); }); st.forEach((s,j)=>s.classList.toggle('on',j===i)); };
+  const play=()=>{ if(reduce||timer) return; timer=setInterval(()=>show((cur+1)%5),MS); };
+  const stop=()=>{ clearInterval(timer); timer=0; };
+  st.forEach((li,i)=>{ const go=()=>{ stop(); show(i); play(); }; li.addEventListener('click',go); li.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); } }); });
+  new IntersectionObserver(([e])=>e.isIntersecting?play():stop(),{threshold:.4}).observe(app);
+  show(0);
+  function appFrame(){ if(reduce) return; const r=app.getBoundingClientRect(), vh=innerHeight, p=clamp((vh-r.top)/(vh+r.height));
+    phone.style.transform=`rotateY(${(-14+22*sm(p)).toFixed(2)}deg) rotateX(${(5-4*p).toFixed(2)}deg) rotateZ(${(1.5-2*p).toFixed(2)}deg)`; }
+
+  let ticking=false;
+  const tick=()=>{ if(ticking) return; ticking=true; requestAnimationFrame(()=>{ ticking=false; journey(); appFrame(); }); };
+  addEventListener('scroll',tick,{passive:true}); addEventListener('resize',tick); tick();
+
+  // 6
+  const io=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }),{threshold:.25});
+  document.querySelectorAll('.close .rv').forEach((el,i)=>{ el.style.transitionDelay=(i*.1)+'s'; io.observe(el); });
+})();
+</script>
+<script>
+/* Section 3: the figures count up once, the first time the section comes into view, then stay. */
+(()=>{ const sec=document.getElementById('numbers'); if(!sec) return;
+  const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const fmt=(v,d)=>v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+  new IntersectionObserver((es,o)=>{ if(!es[0].isIntersecting) return; o.disconnect(); sec.classList.add('on'); if(reduce) return;
+    sec.querySelectorAll('[data-n]').forEach((el,i)=>{ const to=+el.dataset.n, d=+el.dataset.dec, t0=performance.now()+(i?250+i*100:0), D=1800;
+      el.textContent=fmt(0,d);
+      const step=now=>{ const k=Math.min(1,Math.max(0,(now-t0)/D)), e=1-Math.pow(1-k,4); el.textContent=fmt(to*e,d); if(k<1) requestAnimationFrame(step); };
+      requestAnimationFrame(step); }); },{threshold:.3}).observe(sec);
+})();
+</script>
+<script src="form/search.js" defer></script>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" } }
+</script>
+<script type="module">
+/* Fly-through: the camera moves FORWARD into a field of the user's cloud photos (flat cards in 3D, always facing us).
+   Light on purpose: ~60 textured cards, no shaders, no ray-marching; it only redraws while the scroll is moving.
+
+   Scroll timeline (p = 0..1 across the pinned track). The jet flies its own path through the clouds;
+   the camera is a film crew around it, moving through a list of shots (SHOTS below):
+   0.00–0.09  hero copy + search over the open sky; the jet rises from below the frame as the copy fades
+   0.12–0.26  front three-quarter: the nose coming at us
+   0.30–0.44  we swing out past the wing tip while it banks
+   0.50–0.64  overhead: the jet threading the cloud tops
+   0.70–0.86  low chase toward the low sun, then it pulls away from us
+   0.86–1.00  white-out in the last bank, the page continues
+   Light: midday blue at the start, warming to golden hour by ~0.8 (sky, haze, clouds, sun, jet reflections). */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const $ = id => document.getElementById(id);
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+const seg=(p,a,b)=>clamp((p-a)/(b-a));
+const smooth=t=>t*t*(3-2*t);
+const QS=new URLSearchParams(location.search);
+
+const canvas=$('gl'), sky=$('sky'), hero=$('hero'), mist=$('mist'), melt=$('melt'), top_=$('top'), track=$('track'), leaders=$('leaders'), marks=[...document.querySelectorAll('#leaders .marks li')];
+const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:false,powerPreference:'high-performance'});
+// clouds are soft photos: drawing at 1x is enough and keeps the GPU light (?dpr=1.5 to compare)
+renderer.setPixelRatio(Math.min(devicePixelRatio, parseFloat(QS.get('dpr')||1)));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+
+const scene=new THREE.Scene();
+const HAZE=new THREE.Color('#b4d1ee');      // horizon haze: kept blue so the middle of the screen has contrast      // = the sky gradient near the horizon
+scene.fog=new THREE.Fog(HAZE,1800,9500);
+const cam=new THREE.PerspectiveCamera(50,1,10,16000);
+
+/* ---------- textures ---------- */
+const loader=new THREE.TextureLoader();
+// upload each texture to the GPU as soon as it loads, so the first scroll does not stutter
+const tex=f=>{const t=loader.load(f,()=>{renderer.initTexture(t);dirty=true;});t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;};
+// code-made clouds, same recipe as the drifting clouds of the window page (tools/make_clouds.py); 2:1 cards
+const CLOUDS=[1,2,3,4,5,6].map(i=>({t:tex(`img/puff${i}.webp`),ar:2}));
+const SEA=tex('img/sea.webp'); SEA.wrapS=SEA.wrapT=THREE.MirroredRepeatWrapping; SEA.repeat.set(7,7);
+
+/* ---------- cloud field (seeded, so every visit looks the same) ---------- */
+let seed=7; const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
+const geo=new THREE.PlaneGeometry(1,1);
+const cards=[];
+const DENSE=2.6;                              // >1 = fuller clouds (1 = the texture as drawn)
+const dense=m=>{ m.onBeforeCompile=sh=>{ sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',
+  `#ifdef USE_MAP
+     vec4 sampledDiffuseColor=texture2D(map,vMapUv);
+     sampledDiffuseColor.a=1.0-pow(1.0-sampledDiffuseColor.a,${DENSE.toFixed(2)});
+     diffuseColor*=sampledDiffuseColor;
+   #endif`); }; m.customProgramCacheKey=()=>'dense'; return m; };
+function addCloud(x,y,z,w,{flip=rnd()<.5,base=1}={}){
+  const c=CLOUDS[Math.floor(rnd()*CLOUDS.length)];
+  w*=1.45;                                   // the cloud fills ~70 % of its card
+  const m=dense(new THREE.MeshBasicMaterial({map:c.t,transparent:true,depthWrite:false,fog:true,opacity:base}));
+  const mesh=new THREE.Mesh(geo,m);
+  mesh.scale.set(w*(flip?-1:1),w/c.ar,1);
+  mesh.position.set(x,y,z);
+  scene.add(mesh); cards.push({mesh,base});
+}
+// the camera travels z: 600 -> -6200
+// 1) a long cloud floor below eye level, both sides of the path
+for(let i=0;i<32;i++){
+  const z=2600-i*320, side=i%2?1:-1;
+  addCloud(side*(380+rnd()*900), -330-rnd()*180, z, 900+rnd()*900);
+}
+// 2) towers rising at the sides, so we fly BETWEEN clouds, not only above them
+for(let i=0;i<18;i++){
+  const z=1600-i*470, side=i%2?-1:1;
+  addCloud(side*(620+rnd()*520), -60+rnd()*160, z, 800+rnd()*500);
+}
+// 3) banks right on the path: we fly through these (white-out)
+const bank=(z0,n)=>{for(let i=0;i<n;i++) addCloud((rnd()-.5)*700,(rnd()-.5)*260-40,z0-i*70,900+rnd()*500,{base:.95});};
+bank(-5600,8);           // the last one, the scene ends inside it
+// 4) a few wisps above, for depth when we look through gaps
+for(let i=0;i<8;i++) addCloud((rnd()-.5)*2600, 380+rnd()*220, -600-i*700, 700+rnd()*500,{base:.55});
+
+/* ---------- background: a cloud sea far below + a distant cumulus horizon that keeps its distance ---------- */
+const seaFade=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+  const g=x.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,'#fff');g.addColorStop(.35,'#fff');g.addColorStop(.62,'#000');g.addColorStop(1,'#000');
+  x.fillStyle=g;x.fillRect(0,0,256,256);return new THREE.CanvasTexture(c);})();   // white = sea, black = gone
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(30000,30000),new THREE.MeshBasicMaterial({map:SEA,alphaMap:seaFade,fog:true,transparent:true,opacity:.7,depthWrite:false}));  // lightly veiled: it is far below
+sea.rotation.x=-Math.PI/2; sea.position.set(0,-2600,-6000); scene.add(sea);
+// sky dome drawn in 3D, so its pale band always sits exactly on the horizon (no hard line where the sea ends)
+const domeGeo=new THREE.SphereGeometry(15000,48,24), dPos=domeGeo.attributes.position;
+domeGeo.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(dPos.count*3),3));
+// time of day: two palettes, blended by g (0 = midday, 1 = golden hour)
+const C=h=>new THREE.Color(h);
+const DAY ={top:C('#1c69cc'),mid:C('#3f90e0'),low:C('#7fb6ea'),haze:C('#b4d1ee'),cloud:C('#ffffff'),sea:C('#ffffff'),
+            sunC:C('#fff3dc'),sunI:3.4,hemiS:C('#dcecff'),hemiG:C('#e6eef7'),mist:['#f7f9fc','#eef3f9','#e3ebf5']};
+const GOLD={top:C('#2a4892'),mid:C('#7484c6'),low:C('#f3b386'),haze:C('#f5c79d'),cloud:C('#ffe0c2'),sea:C('#f2c3a6'),
+            sunC:C('#ffb36b'),sunI:3.2,hemiS:C('#ffd9bb'),hemiG:C('#9b93c2'),mist:['#fdf1e6','#f9e4d2','#f1d6c4']};
+const PAL={}; for(const k in DAY) if(DAY[k].isColor) PAL[k]=DAY[k].clone();
+const SUN_DIR=new THREE.Vector3(.22,.24,-1).normalize();   // high enough to sit in clear sky above the cloud tops      // low, ahead and a little right: we fly toward it
+function paintDome(){
+  const col=domeGeo.attributes.color.array, sd=SUN_DIR, t=new THREE.Color();
+  for(let i=0;i<dPos.count;i++){
+    const x=dPos.getX(i)/15000, e=dPos.getY(i)/15000, z=dPos.getZ(i)/15000;
+    if(e<=0) t.copy(PAL.haze);
+    else if(e<.03) t.copy(PAL.haze).lerp(PAL.low,e/.03);
+    else if(e<.16) t.copy(PAL.low).lerp(PAL.mid,(e-.03)/.13);
+    else t.copy(PAL.mid).lerp(PAL.top,Math.min(1,(e-.16)/.4));
+    // warm glow around the sun, only as the light turns golden
+    const near=Math.max(0,x*sd.x+e*sd.y+z*sd.z);
+    t.lerp(PAL.sunC,gDay*.55*Math.pow(near,6));
+    col[i*3]=t.r; col[i*3+1]=t.g; col[i*3+2]=t.b;
+  }
+  domeGeo.attributes.color.needsUpdate=true;
+}
+let gDay=0, litAt=-1;
+const dome=new THREE.Mesh(domeGeo,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false}));
+dome.renderOrder=-1; scene.add(dome);
+const horizon=[];
+for(let i=0;i<14;i++){
+  const c=CLOUDS[i%CLOUDS.length];  // distant cumulus line
+  const m=new THREE.Mesh(geo,dense(new THREE.MeshBasicMaterial({map:c.t,transparent:true,depthWrite:false,fog:true})));
+  const w=2600+rnd()*2400; m.scale.set(w*(i%2?-1:1),w/c.ar,1);
+  const a=i/14*Math.PI*2+rnd()*.25, r=5600+rnd()*1400;     // a ring: the side and front shots see it too
+  horizon.push({m,dx:Math.sin(a)*r,dy:-1500+rnd()*500,dz:Math.cos(a)*r});
+  scene.add(m);
+}
+
+// the low sun: a soft disc + glow, only in the golden part
+const sunTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+  const g=x.createRadialGradient(128,128,0,128,128,128);
+  g.addColorStop(0,'rgba(255,250,235,1)');g.addColorStop(.09,'rgba(255,240,210,1)');g.addColorStop(.13,'rgba(255,205,150,.55)');
+  g.addColorStop(.4,'rgba(255,170,110,.16)');g.addColorStop(1,'rgba(255,150,90,0)');
+  x.fillStyle=g;x.fillRect(0,0,256,256);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
+const sunDisc=new THREE.Sprite(new THREE.SpriteMaterial({map:sunTex,fog:false,depthWrite:false,depthTest:false,transparent:true,blending:THREE.AdditiveBlending,opacity:0}));
+sunDisc.scale.setScalar(5600); sunDisc.renderOrder=5; scene.add(sunDisc);   // drawn over the clouds: it always shines through
+
+/* ---------- jet + contrails ---------- */
+// 3D model: "Gulfstream G650ER" by Luca Martina, CC-BY-4.0 (credited at the bottom of the page)
+const SPAN=420, LEN=SPAN*12.4/12.6;          // wingspan / length in world units (model is 12.6 x 12.4)
+const jet=new THREE.Group(); jet.rotation.order='YZX'; jet.visible=false; scene.add(jet);
+// light only for the jet: sky above, haze below, sun from the upper right; reflections come from our own sky dome
+const hemi=new THREE.HemisphereLight(0xdcecff,0xe6eef7,1.7); scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff3dc,3.4); sun.position.set(1,1.4,.6); scene.add(sun);
+const SUN_NOON=new THREE.Vector3(1,1.4,.6);
+new GLTFLoader().load('assets/g650er/scene.gltf',g=>{
+  const m=g.scene;
+  const box=new THREE.Box3().setFromObject(m), ctr=box.getCenter(new THREE.Vector3()), size=box.getSize(new THREE.Vector3());
+  m.position.sub(ctr);
+  const holder=new THREE.Group(); holder.add(m);
+  holder.scale.setScalar(SPAN/Math.max(size.x,1e-3));
+  holder.rotation.y=Math.PI;                 // the file's nose points to +z; ours flies toward -z
+  const paint=new THREE.MeshPhysicalMaterial({color:0xf3f3f1,metalness:.05,roughness:.32,clearcoat:.8,clearcoatRoughness:.12});
+  // Travel blue cheatline: painted in the shader from the model's own coordinates
+  // (file units: x = side, y = nose -4.7 .. tail 7.7, z = up; windows sit at z 2.66–2.99, fuselage half-width ~0.52)
+  paint.onBeforeCompile=sh=>{
+    sh.uniforms.uBlue={value:new THREE.Color('#2c64f2')};
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vMPos;\nvarying vec3 vMNrm;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvMPos=position; vMNrm=normal;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vMPos;\nvarying vec3 vMNrm;\nuniform vec3 uBlue;')
+      .replace('#include <color_fragment>',`#include <color_fragment>
+      {
+        float y=vMPos.y, z=vMPos.z, ax=abs(vMPos.x);
+        float rise=0.28*smoothstep(2.4,6.0,y);                       // the line sweeps up toward the tail
+        float z0=2.47+rise;
+        float aa=fwidth(z)*1.2;
+        float band=smoothstep(z0-aa,z0+aa,z)*(1.0-smoothstep(z0+0.10-aa,z0+0.10+aa,z));   // main stripe
+        float thin=smoothstep(z0-0.06-aa,z0-0.06+aa,z)*(1.0-smoothstep(z0-0.035-aa,z0-0.035+aa,z)); // fine line under it
+        float side=(1.0-smoothstep(0.58,0.64,ax))*smoothstep(0.55,0.75,abs(normalize(vMNrm).x));  // fuselage SIDES only: not wings, pylons or the spine
+        float span=smoothstep(-4.45,-4.15,y)*(1.0-smoothstep(5.9,6.2,y));   // nose to tail
+        float fin=step(5.7,y)*smoothstep(3.95,4.0,z)*(1.0-smoothstep(0.2,0.25,ax));     // tip of the tail fin
+        float m=max(max(band,thin)*side*span,fin);
+        diffuseColor.rgb=mix(diffuseColor.rgb,uBlue,m);
+      }`);
+  };
+  const metal=new THREE.MeshStandardMaterial({color:0xb9bec6,metalness:.85,roughness:.32});
+  const glass=new THREE.MeshPhysicalMaterial({color:0x0d1624,metalness:0,roughness:.06,clearcoat:1});
+  m.traverse(o=>{ if(!o.isMesh) return;
+    const n=o.material.name;
+    o.material = n==='Material.001'?paint : n==='Material.003'?metal : n==='Material.002'?glass : o.material;
+    o.frustumCulled=false;
+  });
+  jet.add(holder); window.__jet=jet;
+  // reflections: a blurred copy of our sky dome
+  pm=new THREE.PMREMGenerator(renderer); envScene=new THREE.Scene();
+  envScene.add(new THREE.Mesh(domeGeo,dome.material));
+  rebuildEnv();                                            // only lit (standard) materials use it: the jet
+  renderer.compile(scene,cam); dirty=true;
+});
+let pm=null, envScene=null, envAt=-1, envRT=null;
+function rebuildEnv(){
+  if(!pm) return;
+  const rt=pm.fromScene(envScene,.04);
+  if(envRT) envRT.dispose(); envRT=rt; scene.environment=rt.texture; envAt=gDay;
+}
+
+// the jet's own route through the field (it exists from the first frame)
+const latS=p=>320*Math.sin((p-.1)*Math.PI*2.4)*smooth(seg(p,.08,.3));   // straight at first, then long S-turns
+const LA=.82, LA_X=latS(LA), LA_D=(latS(LA+1e-4)-LA_X)/1e-4;
+// from .82 the S-turns ease into one straight line: wings level, no more banking for the climb out
+const lat=p=>{ const k=smooth(seg(p,LA,.9)); return k? latS(p)*(1-k)+(LA_X+LA_D*(p-LA))*k : latS(p); };
+// eases into the climb, then holds one angle to the end (the nose never drops back)
+const climb=p=>{ const t=seg(p,.80,1), a=.3; return 380*(t<a ? t*t/(2*a) : t-a/2)/(1-a/2); };
+function jetWorld(p){
+  return new THREE.Vector3(
+    lat(p),
+    -140+50*Math.sin(p*Math.PI*1.3)+climb(p),   // at the end a steady climb toward the sun
+    200-6300*p);
+}
+/* camera shots, in the jet's frame: x = its right, y = up, z = behind it (negative = in front of the nose).
+   `off` is where the camera sits, `look` the point it aims at. Between keys the crew moves smoothly. */
+const SHOTS=[
+  {p:0,   off:[0,470,470],   look:[0,320,-1300]},   // hero: open sky, the jet is still below the frame
+  {p:.09, off:[0,210,700],   look:[0,25,-700]},     // it rises into view as the copy clears (closer: the jet reads bigger on entry)
+  {p:.12, off:[560,150,260], look:[0,10,-80]},     // swing out wide, around the wing, not over the jet
+  {p:.15, off:[170,70,-520], look:[0,10,0]},        // front three-quarter: the nose coming at us
+  {p:.25, off:[290,25,-400], look:[0,0,0]},
+  {p:.34, off:[540,45,30],   look:[0,0,-40]},       // past the wing tip while it banks
+  {p:.43, off:[400,120,330], look:[0,0,-90]},
+  {p:.52, off:[70,660,130],  look:[0,0,-60]},       // overhead, threading the cloud tops
+  {p:.62, off:[-90,560,280], look:[0,0,-140]},
+  {p:.72, off:[-60,95,660],  look:[0,45,-1000]},    // low chase toward the sun
+  {p:.85, off:[0,70,820],    look:[0,50,-1300]},    // it pulls away
+  {p:.93, off:[0,-200,1500], look:[0,-270,-1500]},   // the crew stays low: the jet climbs up the frame, the section rises below it
+  {p:1,   off:[0,-210,1600], look:[0,-275,-1500]},   // same framing to the end: the jet holds its pose, only the sky moves past
+];
+const cr=(a,b,c,d,t)=>{const t2=t*t,t3=t2*t;return .5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t2+(-a+3*b-3*c+d)*t3);};
+function shotAt(p){
+  let i=0; while(i<SHOTS.length-2&&p>SHOTS[i+1].p) i++;
+  const A=SHOTS[Math.max(0,i-1)],B=SHOTS[i],Cc=SHOTS[i+1],D=SHOTS[Math.min(SHOTS.length-1,i+2)];
+  const t=clamp((p-B.p)/(Cc.p-B.p));
+  const f=k=>[0,1,2].map(n=>cr(A[k][n],B[k][n],Cc[k][n],D[k][n],t));
+  return {off:f('off'),look:f('look')};
+}
+function jetPose(p){
+  const w=jetWorld(p), w2=jetWorld(Math.min(1,p+.003)), w0=jetWorld(Math.max(0,p-.003));
+  const yaw=-Math.atan2(w2.x-w.x, w.z-w2.z);
+  const turn=Math.atan2(w2.x-w.x,w.z-w2.z)-Math.atan2(w.x-w0.x,w0.z-w.z);
+  const pitch=Math.atan2(w2.y-w0.y, Math.hypot(w2.x-w0.x,w2.z-w0.z));   // nose follows the climb
+  const level=1-smooth(seg(p,.80,.86));             // wings level for the climb out, then they stay level
+  return {w,yaw,bank:clamp(-turn*55,-.5,.5)*level,pitch};
+}
+
+// two ribbons from the engines (they sit 8 % of the span either side of the fuselage, 25 % of the length behind the centre)
+const TRAIL_N=70, ENG_X=.09*SPAN, ENG_Y=.22*LEN;
+function makeTrail(){
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(TRAIL_N*2*3),3));
+  g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(TRAIL_N*2*4),4));
+  const idx=[]; for(let i=0;i<TRAIL_N-1;i++){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);} g.setIndex(idx);
+  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,fog:true,side:THREE.DoubleSide}));
+  m.frustumCulled=false; scene.add(m); return m;
+}
+const trails=[makeTrail(),makeTrail()];
+function updateTrails(j){
+  const E=smooth(seg(j,.82,.9));                    // climb-out: short, thin, straight trails (the old S-turn behind it no longer shows)
+  const span=.30-.18*E;                             // how much of the route the trail covers (longer = reads as speed)
+  [-1,1].forEach((s,ti)=>{
+    const g=trails[ti].geometry, P=g.attributes.position.array, C=g.attributes.color.array;
+    for(let i=0;i<TRAIL_N;i++){
+      const k=i/(TRAIL_N-1), jj=Math.max(0,j-k*span);
+      const w=jetWorld(jj), w2=jetWorld(Math.min(1,jj+.002));
+      const dir=w2.clone().sub(w).normalize(), right=new THREE.Vector3(-dir.z,0,dir.x);
+      // engine position, then a little behind it so the trail starts a short way back, like the real thing
+      const e=w.clone().addScaledVector(right,s*ENG_X).addScaledVector(dir,-ENG_Y-20);
+      const half=5+k*34*(1-.5*E);                   // spreads as it ages; barely at the end
+      // the ribbon turns to face the lens, so it reads as a full trail from the side and front shots too
+      const toCam=cam.position.clone().sub(e), wide=new THREE.Vector3().crossVectors(dir,toCam).normalize();
+      P.set([e.x-wide.x*half,e.y-wide.y*half,e.z-wide.z*half, e.x+wide.x*half,e.y+wide.y*half,e.z+wide.z*half],i*6);
+      const near=smooth(seg(e.distanceTo(cam.position),200,700));    // fades near the lens, so it never turns into a beam across the screen
+      const a=smooth(clamp(k*18))*Math.pow(1-k,1.5)*.75*near*(jj>0?1:0);   // light: a hint of speed, not a stripe
+      C.set([1,1,1,a, 1,1,1,a],i*8);
+    }
+    g.attributes.position.needsUpdate=true; g.attributes.color.needsUpdate=true;
+  });
+}
+
+
+function resize(){
+  const w=innerWidth,h=innerHeight;
+  renderer.setSize(w,h,false);
+  cam.aspect=w/h;
+  cam.fov = w/h<1 ? 68 : 50;                 // portrait screens see a bit more
+  cam.updateProjectionMatrix();
+  dirty=true;
+}
+
+let cur=0,target=0,dirty=true,last=-1;
+const HOLD=()=>innerHeight*.9;                  // the scene stops at p=1 and stays pinned this long, so section 1 can't be skipped
+const runLen=()=>Math.max(1,track.offsetHeight-innerHeight-HOLD());
+function read(){
+  target=clamp(scrollY/runLen());
+  // section 1 is triggered, not scrubbed: once you reach the end it plays in full, however fast you scroll
+  const on=target>.88; leaders.classList.toggle('on',on);
+  top_.classList.toggle('quiet', on && scrollY < track.offsetHeight - innerHeight*0.5);   // one Get started at a time
+}
+
+function render(p){
+  // hero copy
+  const h=seg(p,.02,.09);                    // gone before the jet comes up under it
+  hero.style.opacity=1-h; hero.style.transform=`translateY(${-h*5}vh)`;
+  hero.style.visibility=h>=1?'hidden':'visible';
+  // backdrop sky: very slow, it is far away
+  sky.style.transform=`scale(${1.06+.10*p}) translateY(${p*2}%)`;
+
+  // time of day
+  gDay=Math.round(smooth(seg(p,.22,.82))*200)/200;       // light only changes in small steps: no work on most frames
+  const relight=gDay!==litAt; litAt=gDay;
+  if(relight){
+  for(const k in PAL) PAL[k].copy(DAY[k]).lerp(GOLD[k],gDay);
+  paintDome(); scene.fog.color.copy(PAL.haze);
+  hemi.color.copy(PAL.hemiS); hemi.groundColor.copy(PAL.hemiG);
+  sun.color.copy(PAL.sunC); sun.intensity=DAY.sunI+(GOLD.sunI-DAY.sunI)*gDay;
+  sun.position.copy(SUN_NOON).lerp(SUN_DIR.clone().multiplyScalar(1.6).setY(.35),gDay);
+  sea.material.color.copy(PAL.sea);
+  const mc=DAY.mist.map((h,i)=>C(h).lerp(C(GOLD.mist[i]),gDay).getStyle());
+  mist.style.background=`radial-gradient(120% 90% at 50% 50%,${mc[0]} 0%,${mc[1]} 60%,${mc[2]} 100%)`;
+  for(const {mesh} of cards) mesh.material.color.copy(PAL.cloud);
+  for(const h of horizon) h.m.material.color.copy(PAL.cloud);
+  }
+
+  // jet on its route, camera from the shot list
+  const J=jetPose(p);
+  const Y=new THREE.Vector3(0,1,0), sh=shotAt(p);
+  const off=new THREE.Vector3(...sh.off).applyAxisAngle(Y,J.yaw), look=new THREE.Vector3(...sh.look).applyAxisAngle(Y,J.yaw);
+  cam.position.copy(J.w).add(off);
+  cam.lookAt(J.w.clone().add(look));
+  cam.rotateZ(J.bank*.28);                   // the crew leans a little with the bank
+  cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+  const c=cam.position;
+
+  // clouds face the camera, fade as we reach them; mist rises when one fills the view
+  let near=0; const v=new THREE.Vector3();
+  for(const {mesh,base} of cards){
+    v.copy(mesh.position).applyMatrix4(cam.matrixWorldInverse);
+    const d=-v.z;                            // distance in front of the lens
+    const f=smooth(seg(d,160,800));
+    mesh.visible=d>150 && d<5600 && f>0.01;
+    if(!mesh.visible) continue;
+    mesh.quaternion.copy(cam.quaternion);
+    mesh.material.opacity=base*f;
+    if(d<620){
+      const cover=clamp(1-Math.abs(v.x)/(Math.abs(mesh.scale.x)*.55))*clamp(1-Math.abs(v.y)/(mesh.scale.y*.6));
+      near=Math.max(near,cover*(1-Math.abs(d-300)/320));
+    }
+  }
+  const endFog=smooth(seg(p,.86,.97))*.62;   // a veil, not a white-out: the jet and the sun stay visible behind section 1
+  mist.style.opacity=Math.max(clamp(near*.85),endFog);
+
+  // background follows us so it never runs out
+  sea.position.set(c.x,-2600,c.z); dome.position.copy(c);
+  for(const h of horizon){ h.m.position.set(c.x+h.dx, h.dy, c.z-h.dz); h.m.quaternion.copy(cam.quaternion); }
+  sunDisc.position.copy(c).addScaledVector(SUN_DIR,12500);
+  sunDisc.material.opacity=smooth(seg(gDay,.25,.9));
+
+  // jet
+  const on=true;                             // the jet stays in the sky above section 1 until the stage scrolls away
+  jet.visible=on&&jet.children.length>0; trails.forEach(t=>t.visible=on);
+  if(on){
+    jet.position.copy(J.w);
+    jet.rotation.set(J.pitch, J.yaw, J.bank);
+    updateTrails(p);
+  }
+
+  melt.style.opacity=smooth(seg(p,.94,1));
+  // section 1 in the haze: comes in once the jet is gone and the haze is full; nothing moves under it after that
+  top_.classList.toggle('solid', p>.9 || scrollY > track.offsetHeight - innerHeight*0.6);   // dark logo + blue button once the haze is up
+  renderer.render(scene,cam);
+}
+
+function frame(){
+  cur+=(target-cur)*0.085;
+  if(Math.abs(target-cur)<1e-5) cur=target;
+  if(cur!==last||dirty){ render(cur); last=cur; dirty=false; }   // nothing is drawn while the page is still
+  else if(pm&&Math.abs(gDay-envAt)>.04){ rebuildEnv(); dirty=true; }   // jet reflections catch up with the sky while idle
+  requestAnimationFrame(frame);
+}
+addEventListener('scroll',read,{passive:true});
+{ const hint=document.querySelector('.hint'); const cue=()=>hint&&hint.classList.toggle('gone',scrollY>40); addEventListener('scroll',cue,{passive:true}); cue(); }
+addEventListener('resize',()=>{resize();read();});
+resize();
+if(QS.has('at')) scrollTo(0,runLen()*parseFloat(QS.get('at')));
+read(); cur=target; frame();
+window.__p=()=>cur;
+</script>
+</body>
+</html>

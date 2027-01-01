@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>window redraw, no dashboard — Travel layered journey</title>
+<link rel="stylesheet" href="brand/search.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; background: #03070f; }
+  #track { height: 3000vh; }
+  #stage { position: fixed; inset: 0; overflow: hidden; }
+  #sky, #win, #jet { position: absolute; left: 50%; top: 0; will-change: transform; backface-visibility: hidden; }
+  /* sky: one tall photo; only its translate changes */
+  /* sky.jpg is 866x2845 (ratio 3.850). On wide screens it is drawn flatter (up to 1.9x) so the whole cloud sea fits in view,
+     horizon at the top and blue below, instead of a few huge upscaled clouds */
+  #sky { width: max(100vw, 92vh); height: max(calc(100vw * 3.850 / 1.9), calc(92vh * 3.850)); transform: translate3d(-50%, 0, 0); }
+  /* window: cut-out photo, cover-fitted; only its scale changes, about the pane centre */
+  #win { top: 50%; width: max(100vw, 177.7vh); height: auto; transform-origin: 49.2% 50.1%; transform: translate3d(-49.25%, -50.05%, 0); }
+  /* drifting clouds high in the sky: they belong to the sky, so they leave the top with it as the view descends */
+  #drift { position: absolute; left: 0; top: 4vh; width: 100%; height: 66vh; will-change: transform; }
+  #drift .run { position: absolute; top: 0; left: 0; height: 100%; display: flex; will-change: transform; }
+  #drift img { height: 100%; width: auto; flex: none; }
+  #drift .a { animation: drift 20s linear infinite; opacity: .9; }
+  #drift .b { animation: drift 37s linear infinite; top: 16vh; height: 45%; opacity: .6; margin-left: -30vh; }
+  @keyframes drift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
+  /* the user's own image: a cloud layer with a V-shaped wake opening onto the night. It travels with the aircraft and is shown only below the wing line (the mask), so no cloud sits above the wings */
+  #wakeimg { transform-origin: 50% 26.2vw; position: absolute; left: 50%; top: 0; width: 160vw; height: 110vw; opacity: 0; will-change: transform, opacity; -webkit-mask: linear-gradient(151deg, #0000 calc(55.29vw - 2vh), #000 calc(55.29vw + 6vh)) left top / 50.05% 100% no-repeat, linear-gradient(209deg, #0000 calc(55.29vw - 2vh), #000 calc(55.29vw + 6vh)) right top / 50.05% 100% no-repeat; mask: linear-gradient(151deg, #0000 calc(55.29vw - 2vh), #000 calc(55.29vw + 6vh)) left top / 50.05% 100% no-repeat, linear-gradient(209deg, #0000 calc(55.29vw - 2vh), #000 calc(55.29vw + 6vh)) right top / 50.05% 100% no-repeat; }
+  /* night continues below the photo, so the photo can follow the aircraft all the way up without its bottom edge showing */
+  #wakefill { position: absolute; left: 0; top: 0; width: 100%; height: 220vh; background: rgb(2,9,20); opacity: 0; will-change: transform, opacity; }
+  #stars { position: absolute; inset: 0; opacity: 0; will-change: transform, opacity; pointer-events: none; }
+  #stars i { position: absolute; left: 0; top: 0; width: 1px; height: 1px; border-radius: 50%; }
+  #stars i:nth-child(2) { animation: tw 4.6s ease-in-out infinite alternate; } #stars i:nth-child(3) { animation: tw 7.3s ease-in-out -2s infinite alternate; }
+  @keyframes tw { from { opacity: .3; } to { opacity: 1; } }
+  /* blue veil for the text section that will sit over the cloud sea: light at the top, deep blue lower down */
+  #blue { position: absolute; inset: 0; opacity: 0; will-change: opacity; background: linear-gradient(rgba(70,165,235,.10) 0%, rgba(52,150,228,.60) 38%, rgba(46,144,226,.74) 70%, rgba(64,158,232,.62) 100%); }
+  /* open space: black with stars, fades in as the aircraft leaves */
+  #space { position: absolute; inset: 0; opacity: 0; will-change: opacity; background: #000;
+    background-image: radial-gradient(1.2px 1.2px at 12% 18%, rgba(255,255,255,.5) 50%, transparent 51%), radial-gradient(1px 1px at 37% 64%, rgba(223,232,255,.5) 50%, transparent 51%), radial-gradient(1.4px 1.4px at 58% 31%, rgba(255,255,255,.5) 50%, transparent 51%), radial-gradient(1px 1px at 81% 77%, rgba(255,255,255,.5) 50%, transparent 51%), radial-gradient(1px 1px at 69% 9%, rgba(207,220,255,.5) 50%, transparent 51%), radial-gradient(1.6px 1.6px at 23% 88%, rgba(255,255,255,.5) 50%, transparent 51%), radial-gradient(1px 1px at 93% 45%, rgba(255,255,255,.5) 50%, transparent 51%), radial-gradient(1px 1px at 47% 93%, rgba(232,238,255,.5) 50%, transparent 51%);
+    background-size: 370px 310px, 290px 410px, 450px 380px, 330px 270px, 510px 430px, 610px 520px, 410px 350px, 270px 330px; }
+  /* 3D planet (three.js sphere) */
+  #planet { position: absolute; left: 50%; top: 0; width: min(209vh, 283vw); height: min(209vh, 283vw); will-change: transform, opacity; opacity: 0; transform-origin: 50% 50%; }
+  #jet { width: min(96vw, 150vh); height: auto; transform: translate3d(-50%, 110vh, 0); }
+  @media (max-aspect-ratio: 1/1) {
+    #win { width: 265vw; -webkit-mask-image: radial-gradient(ellipse 50% 50%, #000 62%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50%, #000 62%, transparent 100%); }
+    #jet { width: 150vw; }
+  }
+
+  /* ===== v66: content sections over the approved film. Text is a separate fixed layer; it only fades and slides (opacity + translate) ===== */
+  :root { --ink: #12154f; --navy: #1b1f6d; --blue: #2c64f2; --f: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #copy { position: fixed; inset: 0; pointer-events: none; font-family: var(--f); -webkit-font-smoothing: antialiased; z-index: 2; }
+  #copy .blk { position: absolute; opacity: 0; visibility: hidden; will-change: transform, opacity; }
+  #copy .blk.on { pointer-events: auto; }
+  #copy h1, #copy h2 { margin: 0; font-weight: 800; letter-spacing: -.025em; line-height: 1.04; }
+  #copy h1 { font-size: clamp(2.4rem, 1.2rem + 3.6vw, 4.6rem); }
+  #copy h2 { font-size: clamp(2rem, 1rem + 2.8vw, 3.6rem); }
+  #copy h3 { margin: 0; font-size: 1.1875rem; font-weight: 700; }
+  #copy p { margin: .7rem 0 0; font-size: clamp(1rem, .9rem + .3vw, 1.1875rem); line-height: 1.45; }
+  #copy ul { list-style: none; margin: 0; padding: 0; }
+  .btn { display: inline-flex; align-items: center; height: 48px; padding: 0 22px; border-radius: 999px; font-weight: 700; font-size: 1rem; text-decoration: none; }
+  .btn.pri { background: var(--blue); color: #fff; } .btn.sec { background: rgba(255,255,255,.12); color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }
+  .light { color: #fff; text-shadow: 0 1px 18px rgba(0,10,40,.35); } .light p { color: rgba(255,255,255,.84); }
+  .dark { color: var(--ink); } .dark p { color: #3a4070; }
+  /* nav, always on */
+  #nav { position: fixed; left: 0; right: 0; top: 0; z-index: 3; display: flex; align-items: center; gap: 28px; padding: 22px 4vw; font-family: var(--f); color: #fff; font-weight: 600; font-size: .95rem; }
+  #nav .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.25rem; letter-spacing: -.02em; margin-right: auto; color: #fff; text-decoration: none; }
+  #nav .logo img { height: 26px; width: auto; }
+  #nav a { color: inherit; text-decoration: none; } #nav .links { display: flex; gap: 26px; opacity: .85; }
+  #nav { transition: color .35s; } #nav.ink { color: #12154f; } #nav .logo img { transition: filter .35s; } #nav.ink .logo { color: #12154f; } #nav.ink .logo img { filter: brightness(0) saturate(100%) invert(9%) sepia(46%) saturate(4000%) hue-rotate(236deg); }
+  #nav .btn { height: 40px; padding: 0 18px; font-size: .9rem; }
+  /* 1 hero: on the cabin wall left of the window */
+  #s-hero { left: 6vw; top: 50%; width: min(27vw, 30rem); margin-top: -9rem; }
+  #s-hero .cta { margin-top: 1.6rem; }
+  /* 2 feature heading: top band of the cloud sea */
+  #s-head { left: 0; right: 0; top: 16vh; text-align: center; }
+  /* 3 features: six items on the blue veil */
+  #s-feat { left: 50%; top: 50%; width: min(1040px, 86vw); }
+  #s-feat ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 44px 48px; }
+  #s-feat li { border-top: 1px solid rgba(255,255,255,.45); padding-top: 18px; }
+  #s-feat h3 { font-size: 1.45rem; } #s-feat p { font-size: 1.1rem; margin-top: .5rem; color: rgba(255,255,255,.94); }
+  /* 4 numbers: the calm pale-blue stretch before the jet */
+  #s-num { left: 50%; top: 50%; width: min(1040px, 86vw); }
+  #s-num h2 { text-align: center; } #s-num ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px 40px; margin-top: 3.2rem; text-align: center; }
+  #s-num b { display: block; font-size: clamp(2.4rem, 1.4rem + 2.6vw, 3.8rem); font-weight: 800; letter-spacing: -.03em; color: var(--navy); line-height: 1; }
+  #s-num span { display: block; margin-top: .4rem; color: #3a4070; font-weight: 600; }
+  /* 5 app: top half of the night, while the Earth rises below */
+  #s-app { left: 50%; top: 13vh; width: min(1080px, 88vw); text-align: center; }
+  #s-app ol { list-style: none; margin: 2.2rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 22px; text-align: left; counter-reset: st; }
+  #s-app ol li { counter-increment: st; border-top: 1px solid rgba(255,255,255,.3); padding-top: 14px; color: rgba(255,255,255,.72); font-size: .95rem; line-height: 1.4; }
+  #s-app ol li::before { content: "0" counter(st); display: block; font-size: .8rem; color: #7ef0d9; font-weight: 700; margin-bottom: 6px; }
+  #s-app ol b { display: block; color: #fff; font-size: 1.05rem; margin-bottom: 3px; }
+  /* 6 dashboard + 7 CTA: beside the whole globe */
+  #s-dash { left: 6vw; top: 50%; width: min(26vw, 26rem); }
+  #s-cta { left: 0; right: 0; bottom: 15vh; text-align: center; } #s-cta p { margin-inline: auto; }
+  #s-cta .cta { margin-top: 1.6rem; display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  #s-foot { left: 4vw; right: 4vw; bottom: 22px; display: flex; gap: 22px; flex-wrap: wrap; font-size: .85rem; color: rgba(255,255,255,.6); }
+  #s-foot a { color: inherit; text-decoration: none; } #s-foot .c { margin-left: auto; }
+  @media (max-aspect-ratio: 1/1) {
+    #nav { padding: 16px 5vw; } #nav .links, #nav .login { display: none; }
+    #s-hero { left: 6vw; right: 6vw; width: auto; top: auto; bottom: 7vh; margin: 0; text-align: center; }
+    #s-head { top: 13vh; padding: 0 6vw; }
+    #s-feat ul { grid-template-columns: 1fr 1fr; gap: 22px 18px; } #s-feat h3 { font-size: 1rem; } #s-feat p { font-size: .85rem; }
+    #s-num ul { grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 2rem; }
+    #s-app { top: 11vh; } #s-app ol { grid-template-columns: 1fr; gap: 10px; margin-top: 1.2rem; } #s-app ol li { padding-top: 8px; font-size: .85rem; } #s-app ol li::before { display: inline; margin-right: 8px; }
+    #s-dash { left: 6vw; right: 6vw; width: auto; top: 11vh; text-align: center; } #s-cta { bottom: 12vh; padding: 0 6vw; }
+    #s-foot { font-size: .72rem; gap: 10px 14px; justify-content: center; } #s-foot .c { margin-left: 0; width: 100%; text-align: center; }
+  }
+
+  /* ===== v2: search form (hero), app screens, dashboard ===== */
+  #s-hero { top: 50%; margin-top: 0; transform: translateY(-50%); }
+  /* app: five phones in a row, in front of the rising Earth */
+  #s-app { top: 9vh; width: min(1180px, 92vw); }
+  #s-app ol { display: none; }
+  .phones { display: flex; justify-content: center; gap: min(2.2vw, 30px); margin-top: 2.2rem; }
+  .phones figure { margin: 0; width: min(10.5vw, 16.5vh); text-align: left; }
+  .phones .ph { aspect-ratio: 603 / 1311; border-radius: min(2.1vw, 3.3vh); padding: 4px; background: #0b0d18; box-shadow: 0 0 0 1px rgba(255,255,255,.18), 0 30px 60px -20px rgba(0,0,0,.8); overflow: hidden; }
+  .phones .ph img { width: 100%; height: 100%; display: block; border-radius: calc(min(2.1vw, 3.3vh) - 4px); }
+  .phones figcaption { margin-top: 14px; font-size: .9rem; line-height: 1.35; color: rgba(255,255,255,.75); }
+  .phones figcaption i { font-style: normal; display: block; font-size: .75rem; color: #7ef0d9; font-weight: 700; }
+  .phones figcaption b { display: block; color: #fff; font-size: 1.05rem; margin: 2px 0 3px; }
+  /* dashboard: the old site's showcase — a framed screen standing on the bottom edge, tilted back, flattening as you scroll (--t 0→1, set from the film timeline) */
+  #s-dash { left: 50%; top: 9vh; bottom: 0; width: min(980px, 60vw); text-align: center; display: flex; flex-direction: column; }
+  #s-dash p { margin-inline: auto; max-width: 34rem; }
+  .dash__stage { margin-top: auto; perspective: 1200px; }
+  .dash__frame { --t: 0; position: relative; container-type: inline-size; padding: 10px 10px 0; border-radius: 24px 24px 0 0; border: 1px solid rgba(255,255,255,.85); border-bottom: 0;
+    background: rgba(255,255,255,.45); box-shadow: 0 -20px 56px -24px rgba(120,160,255,.35); transform-origin: 50% 100%; will-change: transform;
+    transform: translateY(calc((1 - var(--t)) * 18px)) scale(calc(.92 + var(--t) * .08)) rotateX(calc((1 - var(--t)) * 20deg)); }
+  .dash__sheen { position: absolute; left: 16px; right: 16px; top: 0; height: 1px; background: linear-gradient(90deg, transparent, #fff, transparent); opacity: calc(.65 - var(--t) * .5); }
+  .dash__screen { position: relative; overflow: hidden; aspect-ratio: 1.74; border-radius: 3cqw 3cqw 0 0; border: 1px solid #dce3f5; border-bottom: 0; background: #fff; }
+  .dash__screen img { position: absolute; left: -.55%; top: -1%; width: 101.1%; max-width: none; height: auto; }
+  @media (max-aspect-ratio: 1/1) {
+    #s-hero { top: 9vh; bottom: auto; transform: none; } #s-hero p, #s-hero .cta { display: none; } #s-hero h1 { font-size: 2rem; }
+    #s-app { top: 9vh; } .phones { gap: 10px; flex-wrap: wrap; } .phones figure { width: 27vw; } .phones figure:nth-child(2), .phones figure:nth-child(4) { display: none; }
+    .phones figcaption { font-size: .72rem; } .phones figcaption b { font-size: .9rem; }
+    #s-dash { width: 94vw; top: 12vh; bottom: 18vh; } .dash__frame { padding: 5px 5px 0; border-radius: 14px 14px 0 0; }
+  }
+
+  /* ===== v3 ===== */
+  #copy2 { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+  #copy2 .blk { position: absolute; opacity: 0; visibility: hidden; will-change: transform, opacity; } #copy2 .blk.on { pointer-events: auto; }
+  #s-search { left: 50%; bottom: 3.5vh; width: min(1000px, 92vw); }
+  #s-search .search { width: 100%; margin: 0; }
+  #s-hero { top: 34%; }
+  /* dashboard over the cloud sea: navy title on the bright clouds, the framed screen standing on the bottom edge */
+  #s-dash h2 { color: var(--ink); text-shadow: none; } #s-dash p { color: #3a4070; text-shadow: none; }
+  #s-feat h2 { text-align: center; margin-bottom: 2.6rem; }
+  @media (max-aspect-ratio: 1/1) {
+    #s-search { bottom: 2vh; } #s-hero { top: 9vh; }
+    #s-feat h2 { font-size: 1.6rem; margin-bottom: 1.4rem; }
+  }
+
+  /* ===== v4: the search form alone on the first screen, in the page's own colours (deep navy over the cabin, sky-blue accents) ===== */
+  #s-search { bottom: 6vh; width: min(900px, 86vw); }
+  #s-search .search { box-shadow: 0 40px 90px -30px rgba(0,0,0,.85); }
+  /* the form sits low on the screen, so its pop-up panels open upward instead of running off the bottom */
+  #s-search .combo__panel, #s-search .cal, #s-search .pax, #s-search .trip-add__menu { top: auto !important; bottom: calc(100% + 10px); }
+  #s-search .combo__panel { transform-origin: bottom left; } #s-search .cal { transform-origin: bottom center; } #s-search .pax { transform-origin: bottom right; }
+  #s-search .cal, #s-search .combo__panel, #s-search .pax { --ink: #12154f; --muted: #6b7099; --body: #454b7a; --field: #f4f7ff; --line: #dce3f5; --line-soft: #e9eefb; color: #12154f; }
+  @media (max-aspect-ratio: 1/1) { #s-search { bottom: 2.5vh; width: 92vw; } }
+
+  /* ===== v6: smaller window at the start, so the search bar sits below it ===== */
+  #wallfill { position: absolute; left: 50%; top: 50%; width: max(100vw, 177.7vh); aspect-ratio: 1672 / 941; transform-origin: 49.2% 50.1%; pointer-events: none; will-change: transform;
+    box-shadow: 0 0 0 150vmax rgb(4,12,27), inset 0 0 70px 40px rgb(4,12,27); transform: translate3d(-50%, -50%, 0); }
+  @media (max-aspect-ratio: 1/1) { #wallfill { display: none; } }
+  #s-search { bottom: 4vh; width: min(1000px, 92vw); }
+
+  /* ===== v7: dashboard on the pale sky before the jet, as a whole solid card ===== */
+  #s-dash { top: 50%; bottom: auto; display: block; width: min(900px, 56vw, 118vh); }
+  .dash__stage { margin-top: 2rem; perspective: 1400px; }
+  .dash__frame { padding: 10px; border-radius: 26px; border: 0; background: #fff; transform-origin: 50% 60%;
+    box-shadow: 0 50px 100px -40px rgba(18,21,79,.55), 0 12px 30px -12px rgba(18,21,79,.25);
+    transform: translateY(calc((1 - var(--t)) * 40px)) scale(calc(.94 + var(--t) * .06)) rotateX(calc((1 - var(--t)) * 16deg)); }
+  .dash__sheen { display: none; }
+  .dash__screen { border-radius: 18px; border: 1px solid #e3e9f7; }
+  @media (max-aspect-ratio: 1/1) { #s-dash { top: 50%; bottom: auto; width: 92vw; } .dash__frame { padding: 5px; border-radius: 14px; } .dash__screen { border-radius: 10px; } }
+
+  /* ===== v8: app section in the old site's layout, scroll-driven steps ===== */
+  #s-app { left: 50%; top: 50%; width: min(1120px, 90vw); text-align: left; }
+  .appx { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: clamp(1.5rem, 4vw, 4rem); align-items: center; }
+  .appx__copy p { max-width: 28rem; }
+  #s-app ol.appx__steps { display: grid; grid-template-columns: 1fr; gap: 0; text-align: left; margin: 2rem 0 0; }
+  #s-app ol.appx__steps li { border-top: 0; padding: 10px 14px; font-size: 1rem; line-height: 1.4; } #s-app ol.appx__steps li::before { content: none; }
+  #s-app ol.appx__steps b { color: inherit; margin: 0; }
+  .appx__steps { list-style: none; margin: 2rem 0 0; padding: 0; display: grid; }
+  .appx__steps li { padding: 10px 14px; border-left: 2px solid rgba(255,255,255,.16); color: rgba(255,255,255,.5); transition: border-color .3s, color .3s, background-color .3s; }
+  .appx__steps b { display: block; font-size: 1.05rem; font-weight: 700; }
+  .appx__steps small { display: block; max-height: 0; overflow: hidden; opacity: 0; font-size: .92rem; color: rgba(255,255,255,.78); transition: max-height .35s, opacity .3s, margin .3s; }
+  .appx__steps li.on { border-color: #2c64f2; color: #fff; background: linear-gradient(90deg, rgba(44,100,242,.16), transparent); }
+  .appx__steps li.on small { max-height: 3em; opacity: 1; margin-top: 3px; }
+  .appx__stores { display: flex; gap: 10px; margin-top: 1.8rem; } .appx__stores img { height: 42px; width: auto; display: block; }
+  .appx__phones { position: relative; display: grid; place-items: center; height: min(66vh, 600px); }
+  .ph { position: relative; aspect-ratio: 603 / 1311; background: #0d0f1f; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.16), 0 40px 80px -30px rgba(0,0,0,.9), 0 0 80px -20px rgba(70,140,255,.35); }
+  .ph img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .ph--main { height: 100%; border-radius: 6.2vh; padding: 1.1vh; z-index: 2; }
+  .ph--main .scr { position: absolute; inset: 1.1vh; width: calc(100% - 2.2vh); height: calc(100% - 2.2vh); border-radius: 5.2vh; opacity: 0; transition: opacity .35s; }
+  .ph--main .scr.on { opacity: 1; }
+  .ph--side { position: absolute; height: 80%; top: 50%; left: 50%; border-radius: 5vh; padding: .9vh; opacity: .9; transform-origin: 50% 100%; }
+  .ph--side img { border-radius: 4.2vh; }
+  .ph--left { transform: translate(-118%, -46%) rotate(-6deg); } .ph--right { transform: translate(18%, -46%) rotate(6deg); }
+  @media (max-aspect-ratio: 1/1) {
+    #s-app { top: 9vh; width: 92vw; transform: translate(-50%, 0); }
+    .appx { grid-template-columns: 1fr; gap: 1rem; text-align: center; } .appx__copy p { margin-inline: auto; }
+    .appx__steps { margin-top: 0; order: 3; } .appx__steps li { display: none; border: 0; background: none; } .appx__steps li.on { display: block; }
+    .appx__stores { justify-content: center; margin-top: 1rem; }
+    .appx__phones { height: 44vh; order: 2; }
+    .appx__copy { display: contents; } .appx__copy h2 { order: 0; } .appx__copy p { order: 1; } .appx__stores { order: 4; }
+  }
+
+  /* ===== v9: search bar under the window; the full form opens as a sheet from the bottom ===== */
+  #wallfill { display: none; }
+  #s-trig { left: 50%; bottom: 5vh; width: min(600px, 88vw); height: 72px; display: flex; align-items: center; gap: 14px; padding: 0 10px 0 22px; border: 1px solid rgba(150,190,255,.22); border-radius: 999px;
+    background: #0c1434; color: #fff; font-family: Figtree, system-ui, sans-serif; text-align: left; cursor: pointer; box-shadow: 0 30px 70px -25px rgba(0,0,0,.9), 0 0 60px -20px rgba(70,140,255,.5); }
+  #s-trig .ic { width: 24px; height: 24px; flex: none; fill: none; stroke: #8fb8ff; stroke-width: 2; stroke-linecap: round; }
+  #s-trig .tx { flex: 1; min-width: 0; } #s-trig b { display: block; font-size: 1.15rem; font-weight: 800; } #s-trig small { display: block; font-size: .8rem; color: rgba(200,214,248,.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #s-trig .go { flex: none; height: 52px; padding: 0 26px; border-radius: 999px; background: #2c64f2; display: grid; place-items: center; font-weight: 800; }
+  #s-trig:hover .go { background: #2152cc; } #s-trig:focus-visible { outline: 3px solid #8fb8ff; outline-offset: 3px; }
+  #dim { position: fixed; inset: 0; z-index: 4; background: rgba(0,4,14,.6); opacity: 0; pointer-events: none; transition: opacity .35s; }
+  body.sheet-open #dim { opacity: 1; pointer-events: auto; }
+  #s-search.sheet { position: fixed; left: 50%; bottom: 4vh; top: auto; z-index: 5; width: min(1000px, 92vw); opacity: 1; pointer-events: auto; visibility: hidden;
+    transform: translate(-50%, calc(100% + 8vh)); transition: transform .5s cubic-bezier(.2,.8,.2,1), visibility 0s .5s; }
+  body.sheet-open #s-search.sheet { visibility: visible; transform: translate(-50%, 0); transition: transform .5s cubic-bezier(.2,.8,.2,1), visibility 0s; }
+  #s-close { position: absolute; left: 50%; top: -62px; width: 46px; height: 46px; margin-left: -23px; border-radius: 50%; border: 0; background: #fff; color: #12154f; display: grid; place-items: center; cursor: pointer; box-shadow: 0 10px 30px -10px rgba(0,0,0,.7); }
+  #s-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+  @media (max-aspect-ratio: 1/1) { #s-trig { bottom: 4vh; height: 64px; } #s-trig small { display: none; } #s-search.sheet { bottom: 2vh; width: 94vw; } }
+
+  /* v9: phones at the end, in the dark under the planet's arc */
+  #s-app { top: auto; bottom: 5vh; }
+  .appx__phones { height: min(54vh, 520px); }
+  @media (max-aspect-ratio: 1/1) { #s-app { top: auto; bottom: 4vh; } .appx__phones { height: 38vh; } }
+
+  /* v9: beside the whole globe */
+  #s-gl { left: 6vw; top: 50%; width: min(24vw, 380px); } #s-gl h2 { font-size: clamp(2.2rem, 1.2rem + 2.6vw, 3.8rem); }
+  #s-gr { right: 6vw; top: 50%; width: min(22vw, 340px); text-align: right; } #s-gr p { margin: 0; font-size: clamp(1.1rem, .9rem + .5vw, 1.4rem); color: rgba(255,255,255,.88); }
+  #s-gr .cta { margin-top: 1.4rem; }
+  @media (max-aspect-ratio: 1/1) { #s-gl { left: 6vw; right: 6vw; width: auto; top: 12vh; text-align: center; } #s-gr { left: 6vw; right: 6vw; width: auto; top: auto; bottom: 9vh; text-align: center; } }
+
+  /* ===== v10: search bar on the window's top edge, white ===== */
+  #s-trig { top: calc(50vh - 0.37 * max(56.28vw, 100vh)); bottom: auto; margin-top: -30px; height: 60px; width: min(520px, 84vw);
+    background: #fff; color: #12154f; border: 0; padding: 0 7px 0 20px;
+    box-shadow: 0 18px 50px -18px rgba(0,0,0,.75), 0 0 0 6px rgba(255,255,255,.12); }
+  #s-trig .ic { stroke: #2c64f2; } #s-trig b { color: #12154f; font-size: 1.05rem; } #s-trig small { color: #5b6488; }
+  #s-trig .go { height: 46px; padding: 0 22px; color: #fff; }
+  @media (max-aspect-ratio: 1/1) { #s-trig { height: 56px; margin-top: -28px; } #s-trig .go { height: 42px; } }
+
+  @media (min-aspect-ratio: 1/1) { #s-app { top: 53%; bottom: auto; } .appx__phones { height: min(62vh, 580px); } }
+
+  /* ===== v14: white search bar inside the window glass; white form; client logos under the globe ===== */
+  #s-trig { top: calc(50% + 0.09 * max(56.28vw, 100vh)); margin-top: -28px; height: 56px; width: calc(0.235 * max(100vw, 177.7vh)); max-width: 88vw; padding: 0 6px 0 18px;
+    box-shadow: 0 20px 50px -18px rgba(0,20,60,.55); }
+  body.sheet-open #s-trig { visibility: hidden !important; }
+  #s-trig small { display: none; } #s-trig .go { height: 44px; padding: 0 20px; }
+  #s-logos { left: 50%; bottom: auto; top: 13vh; width: min(1000px, 90vw); text-align: center; }
+  #s-logos .row { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 1.2rem clamp(1.4rem, 2.8vw, 2.6rem); }
+  #s-logos img { height: 38px; width: auto; opacity: .9; } #s-logos img[alt="stc"] { height: 24px; }
+  @media (max-aspect-ratio: 1/1) { #s-trig { width: 84vw; top: calc(50% + 6vh); } #s-logos { top: 15vh; bottom: auto; } #s-logos img { height: 26px; } #s-logos img[alt="stc"] { height: 17px; } }
+
+  /* ===================== redesign: type and text display ===================== */
+  :root { --display: 'Archivo', 'Figtree', system-ui, sans-serif; --text: 'Inter', system-ui, sans-serif; }
+  body, #copy, #copy2, #nav, #s-trig { font-family: var(--text); }
+  .blk h1, .blk h2 { font-family: var(--display); font-stretch: 125%; font-weight: 500; letter-spacing: -.035em; line-height: .98; }
+  .blk h2 { font-size: clamp(2.4rem, 1rem + 3.4vw, 5.2rem); }
+  .blk h3 { font-family: var(--display); font-stretch: 112%; font-weight: 600; letter-spacing: -.01em; }
+  .blk p { font-weight: 400; letter-spacing: -.005em; line-height: 1.5; }
+  .eyebrow { display: inline-flex; align-items: center; gap: .7rem; margin-bottom: 1.3rem; font: 600 .72rem/1 var(--text); letter-spacing: .2em; text-transform: uppercase; opacity: .75; }
+  .eyebrow::before { content: ""; width: 28px; height: 1px; background: currentColor; }
+  .blk h2 .hw { display: inline-block; opacity: 0; transform: translate3d(0, .45em, 0); transition: transform .9s cubic-bezier(.2,.8,.2,1), opacity .7s; transition-delay: calc(var(--i) * 55ms); }
+  .blk.on h2 .hw { opacity: 1; transform: none; }
+  #copy .blk h2 .hw, #copy2 .blk h2 .hw { display: inline-block; font: inherit; margin: 0; color: inherit; letter-spacing: inherit; }
+  #copy .blk .eyebrow, #copy2 .blk .eyebrow { display: inline-flex; margin: 0 0 1.3rem; font: 600 .72rem/1 var(--text); color: inherit; }
+  @media (prefers-reduced-motion: reduce) { .blk h2 .hw { transition: none; opacity: 1; transform: none; } }
+  #nav a, #nav .btn { font-family: var(--text); }
+
+  /* numbers, over the clouds: left-aligned, thin rules */
+  #s-num { width: min(1180px, 88vw); text-align: left; }
+  #s-num h2 { text-align: left; max-width: 22ch; }
+  #s-num ul { text-align: left; gap: 0 3vw; margin-top: 3rem; }
+  #s-num li { border-top: 1px solid rgba(18,21,79,.28); padding: 1.1rem 0 1.6rem; }
+  #s-num b { font-family: var(--display); font-stretch: 125%; font-weight: 400; letter-spacing: -.04em; font-size: clamp(2.2rem, 1.2rem + 2.4vw, 3.8rem); }
+  #s-num span { font-weight: 500; font-size: .95rem; margin-top: .5rem; }
+
+  /* features, on the blue veil: numbered list */
+  #s-feat { width: min(1180px, 88vw); text-align: left; }
+  #s-feat h2 { text-align: left; margin-bottom: 2.8rem; max-width: 16ch; }
+  #s-feat ul { counter-reset: ft; gap: 0 3vw; }
+  #s-feat li { counter-increment: ft; border-top: 1px solid rgba(255,255,255,.35); padding: 1.1rem 0 1.8rem; }
+  #s-feat li::before { content: "0" counter(ft); display: block; font: 500 .78rem/1 var(--text); letter-spacing: .12em; opacity: .7; margin-bottom: .9rem; }
+  #s-feat h3 { font-size: 1.3rem; } #s-feat p { font-size: 1rem; color: rgba(255,255,255,.85); }
+
+  /* dashboard: copy left, screen right running off the edge and turning to face you while you scroll */
+  #s-dash { left: 50%; width: 100vw; display: grid; grid-template-columns: minmax(0, 34vw) minmax(0, 1fr); align-items: center; text-align: left; }
+  .dash__copy { padding-left: 6vw; }
+  .dash__copy p { margin: 1.2rem 0 0; max-width: 24rem; }
+  .dash__pts { list-style: none; padding: 0; margin: 2rem 0 0; display: flex; gap: .6rem; }
+  .dash__pts li { padding: .5rem .95rem; border-radius: 999px; border: 1px solid rgba(18,21,79,.22); font: 500 .85rem/1 var(--text); color: #12154f; }
+  .dash__stage { margin: 0; perspective: 1800px; }
+  .dash__frame { width: 66vw; padding: 8px; border-radius: 22px; transform-origin: 0% 50%;
+    transform: translate3d(calc((1 - var(--t)) * 6vw), 0, 0) rotateY(calc(-26deg + var(--t) * 16deg)) rotateX(calc(6deg - var(--t) * 4deg));
+    box-shadow: -40px 60px 120px -40px rgba(18,21,79,.5), 0 10px 30px -10px rgba(18,21,79,.2); }
+  .dash__screen { border-radius: 15px; }
+  @media (max-aspect-ratio: 1/1) {
+    #s-dash { grid-template-columns: minmax(0, 1fr); width: 100vw; gap: 2rem; } .dash__stage { overflow: visible; min-width: 0; } .dash__copy { padding: 0 6vw; text-align: center; } .dash__copy p { margin-inline: auto; } .dash__pts { justify-content: center; }
+    .dash__frame { width: 120vw; margin-left: 6vw; }
+  }
+
+  /* globe: logos above it */
+  #s-logos .row { gap: 1rem clamp(1.6rem, 3vw, 3rem); } #s-logos img { height: 34px; opacity: .8; }
+  #s-gl h2 { font-size: clamp(2.2rem, 1rem + 2.6vw, 4rem); }
+  #s-gr p { font-size: 1.15rem; line-height: 1.5; }
+
+  /* app + closing */
+  .appx__copy h2 { font-size: clamp(2.6rem, 1rem + 3.6vw, 5.2rem); }
+  .appx__steps b { font-family: var(--display); font-stretch: 112%; font-weight: 600; }
+  #s-cta h2 { font-size: clamp(2.8rem, 1rem + 4.4vw, 6.4rem); }
+
+  /* ===================== search: bar and sheet, one look ===================== */
+  #s-trig b { font-family: var(--display); font-stretch: 112%; font-weight: 600; letter-spacing: -.01em; }
+  #s-trig .go { font: 600 .95rem/1 var(--text); }
+  #s-search.sheet { width: min(1120px, 94vw); }
+  #s-search .search { border-radius: 28px; padding: 14px; font-family: var(--text); background: #fff; border: 0; box-shadow: 0 50px 120px -40px rgba(0,0,0,.9); }
+  #s-search .tabs { background: #f1f4fb; border-radius: 999px; padding: 4px; }
+  #s-search .tab { font: 600 .9rem/1 var(--text); }
+  #s-search .tabs__ink { background: #12154f; border-radius: 999px; }
+  #s-search .fields { border-radius: 20px; border: 1px solid #e4e9f5; box-shadow: none; background: #fff; }
+  #s-search .field__label { font: 600 .68rem/1 var(--text); letter-spacing: .14em; text-transform: uppercase; color: #7a809f; }
+  #s-search .field__value, #s-search .field__cell input { font-family: var(--display); font-stretch: 108%; font-weight: 600; font-size: 1.05rem; color: #12154f; }
+  #s-search .search__go { border-radius: 999px; background: #2c64f2; font: 600 1rem/1 var(--text); padding-inline: 1.8rem; }
+  #s-search .trip-add__btn { font: 500 .9rem/1 var(--text); }
+  #s-close { top: -60px; }
+
+  .ph--main .scr { transition: none; z-index: 0; } .ph--main .scr.prev { opacity: 1; z-index: 1; } .ph--main .scr.on { opacity: 1; z-index: 2; animation: scrIn .4s ease both; }
+  @keyframes scrIn { from { opacity: 0; } to { opacity: 1; } }
+
+  #s-logos, #s-logos.blk { top: 0 !important; bottom: auto !important; width: min(1240px, 94vw); }
+  #s-logos .row { gap: 1.4rem clamp(2rem, 3.6vw, 3.8rem); } #s-logos img { height: clamp(40px, 4.4vw, 62px); opacity: .9; } #s-logos img[alt="stc"] { height: clamp(26px, 2.8vw, 40px); }
+  @media (max-aspect-ratio: 1/1) { #s-logos img { height: 34px; } #s-logos img[alt="stc"] { height: 22px; } }
+
+  #s-logos { transform-origin: 50% 100%; } #s-logos img { height: clamp(34px, 3.4vw, 50px); } #s-logos img[alt="stc"] { height: clamp(22px, 2.2vw, 32px); }
+
+  @media (min-aspect-ratio: 1/1) {
+    #s-app { top: 57% !important; width: min(1240px, 92vw); }
+    .appx { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); } .appx__phones { order: 0; height: min(60vh, 580px); }
+  }
+
+  /* ===== first screen ===== */
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .hero-w { font-family: var(--display); font-stretch: 125%; font-weight: 500; letter-spacing: -.045em; line-height: .9; color: #fff;
+    font-size: clamp(3rem, 1rem + 5.6vw, 8.4rem); text-shadow: 0 2px 30px rgba(0,8,30,.35); white-space: nowrap; pointer-events: none; }
+  #s-h1 { left: 5vw; top: 19vh; } #s-h2 { right: 5vw; top: 55vh; text-align: right; }
+  #s-hp { left: 5vw; bottom: 8vh; max-width: 19rem; margin: 0; font-size: 1rem; line-height: 1.5; color: rgba(255,255,255,.82); }
+  #s-scroll { right: 5vw; bottom: 8vh; display: flex; align-items: center; gap: .7rem; font: 600 .72rem/1 var(--text); letter-spacing: .2em; text-transform: uppercase; color: rgba(255,255,255,.75); }
+  #s-scroll span { width: 1px; height: 34px; background: linear-gradient(rgba(255,255,255,0), rgba(255,255,255,.8)); }
+  /* the search: a small button at the bottom centre, not a bar over the view */
+  #s-trig { top: auto !important; bottom: 7vh; margin: 0; height: 52px; width: auto !important; max-width: none; padding: 0 6px 0 22px; gap: 14px; background: #fff; color: #12154f;
+    box-shadow: 0 16px 40px -14px rgba(0,0,0,.7); }
+  #s-trig .ic { display: none; } #s-trig .tx b { font-size: .98rem; } 
+  #s-trig .go { width: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: 0; position: relative; }
+  #s-trig .go::after { content: ""; position: absolute; inset: 0; margin: auto; width: 9px; height: 9px; border-top: 2px solid #fff; border-right: 2px solid #fff; transform: translateX(-2px) rotate(45deg); }
+  @media (max-aspect-ratio: 1/1) {
+    .hero-w { font-size: 12.5vw; } #s-h1 { left: 6vw; top: 13vh; } #s-h2 { right: 6vw; top: auto; bottom: 21vh; }
+    #s-hp, #s-scroll { display: none; } #s-trig { bottom: 7vh; height: 52px; }
+  }
+
+  @media (min-aspect-ratio: 1/1) { #win { width: max(101.6vw, 180.6vh); } }
+
+  /* ===== window-redraw page: search button as a frosted pill (white label + plane circle) ===== */
+  #s-trig { width: auto !important; max-width: 92vw; height: auto; padding: 5px; gap: 5px; border-radius: 999px; background: rgba(255,255,255,.16);
+    border: 1px solid rgba(255,255,255,.28); -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2);
+    box-shadow: 0 18px 44px -20px rgba(0,10,40,.55); color: #12154f; }
+  #s-trig .ic { display: none; }
+  #s-trig .tx { flex: none; display: flex; align-items: center; height: 42px; padding: 0 24px; border-radius: 999px; background: #fff; box-shadow: 0 2px 10px -4px rgba(0,10,40,.25); }
+  #s-trig .tx b { font-size: .95rem; font-weight: 800; letter-spacing: -.005em; color: #12154f; }
+  #s-trig .go { flex: none; width: 42px; height: 42px; padding: 0; border-radius: 50%; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2312154f' transform='rotate(45 12 12)' d='M12 2c.9 0 1.5.9 1.5 2v5.2l7 4.3v2l-7-2.2v4.6l2.2 1.6V21l-3.7-1-3.7 1v-1.5l2.2-1.6v-4.6l-7 2.2v-2l7-4.3V4c0-1.1.6-2 1.5-2z'/%3E%3C/svg%3E") center / 19px no-repeat; color: transparent; font-size: 0;
+    box-shadow: 0 2px 10px -4px rgba(0,10,40,.25); }
+  #s-trig .go::after { content: none; }
+  #s-trig:hover .tx, #s-trig:hover .go { background-color: #f2f5ff; }
+  @media (max-aspect-ratio: 1/1) { #s-trig { width: auto !important; } #s-trig .tx { height: 42px; padding: 0 22px; } #s-trig .go { width: 42px; height: 42px; } }
+  /* the dashboard screenshot has dark rounded corners baked in: round the screen enough to hide them */
+  .dash__screen { border-radius: 4.3cqw; }
+  .dash__frame { border-radius: calc(0.043 * 66vw + 8px); }
+  @media (max-aspect-ratio: 1/1) { .dash__frame { border-radius: calc(0.043 * 120vw + 8px); } }
+
+  /* ===== window-redraw page: dashboard, centred and whole ===== */
+  #s-dash { left: 50%; top: 50%; bottom: auto; width: 100vw; display: flex; flex-direction: column; align-items: center; gap: 0; text-align: center; }
+  #s-dash .dash__copy { padding: 0 6vw; text-align: center; display: flex; flex-direction: column; align-items: center; }
+  #s-dash h2 { font-size: clamp(2.2rem, 3.6vw, 3.6rem); line-height: 1.02; margin: .5rem 0 0; }
+  #s-dash .dash__copy p { margin: .8rem auto 0; max-width: 40rem; }
+  #s-dash .dash__pts { display: none; }   /* the three words repeat the line above; the dashboard gets the room */
+  #s-dash .dash__stage { margin: 1.8rem 0 0; perspective: 2200px; overflow: visible; min-width: 0; }
+  #s-dash .dash__frame { --k: min(1, calc(var(--t) * 3.2)); width: min(980px, 72vw, calc((100vh - 440px) * 1.646)); margin: 0; padding: 0;
+    border-radius: 16px; border: 1px solid rgba(255,255,255,.75); background: #fff; transform-origin: 50% 100%;
+    transform: translate3d(0, calc((1 - var(--k)) * 70px), 0) rotateX(calc((1 - var(--k)) * 18deg)) scale(calc(.95 + var(--k) * .05));
+    box-shadow: 0 70px 120px -60px rgba(18,21,79,.6), 0 24px 50px -24px rgba(18,21,79,.3), 0 0 0 6px rgba(255,255,255,.22); }
+  #s-dash .dash__sheen { display: block; position: relative; border-radius: 15px 15px 0 0; left: auto; right: auto; top: auto; height: 30px; opacity: 1; border-bottom: 1px solid #e8ecf6;
+    background: radial-gradient(circle at 18px 15px, #ff6159 4.5px, transparent 5px), radial-gradient(circle at 34px 15px, #ffbd2e 4.5px, transparent 5px),
+      radial-gradient(circle at 50px 15px, #28c941 4.5px, transparent 5px), linear-gradient(#f8f9fd, #f1f3f9); }
+  #s-dash .dash__screen { aspect-ratio: 1.646; border: 0; border-radius: 0 0 15px 15px; }
+  #s-dash .dash__screen img { left: -1.72%; top: -2.83%; width: 103.44%; }
+  @media (max-aspect-ratio: 1/1) {
+    #s-dash .dash__frame { width: 92vw; margin: 0; border-radius: 12px; } #s-dash .dash__screen { border-radius: 0 0 11px 11px; } #s-dash .dash__sheen { border-radius: 11px 11px 0 0; }
+    #s-dash .dash__sheen { height: 22px; background: radial-gradient(circle at 13px 11px, #ff6159 3.5px, transparent 4px), radial-gradient(circle at 25px 11px, #ffbd2e 3.5px, transparent 4px),
+      radial-gradient(circle at 37px 11px, #28c941 3.5px, transparent 4px), linear-gradient(#f8f9fd, #f1f3f9); }
+    #s-dash h2 { font-size: 2.2rem; }
+  }
+
+  /* ===== window-redraw page: search form above everything, frosted navy glass ===== */
+  #copy2 { z-index: 3; }   /* the always-on search button floats above the sections */
+  body.sheet-open #copy2 { z-index: 10; }
+  #s-search .search { background: rgba(12,20,52,.62); -webkit-backdrop-filter: blur(22px) saturate(1.3); backdrop-filter: blur(22px) saturate(1.3);
+    border: 1px solid rgba(255,255,255,.16); box-shadow: 0 50px 120px -40px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.12); }
+  #s-search .search__card, #s-search .search__top { background: transparent; box-shadow: none; border-color: transparent; }
+  #s-search .tabs { background: rgba(255,255,255,.08); }
+  #s-search .tab { color: rgba(255,255,255,.78); }
+  #s-search .tab svg { stroke: currentColor; }
+  #s-search .tab.is-active { color: #12154f; }
+  #s-search .tabs__ink { background: #fff; }
+  #s-search .fields { background: #fff; border: 0; box-shadow: 0 10px 30px -16px rgba(0,0,0,.5); }
+  #s-search .trip-add__btn { color: rgba(255,255,255,.88); background: rgba(255,255,255,.08); border-color: transparent; }
+  #s-search .search__go { background: #2c64f2; color: #fff; box-shadow: 0 10px 26px -10px rgba(44,100,242,.8); }
+  #s-close { background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.28);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+
+  /* ===== window-redraw page: numbers and platform as card grids ===== */
+  #s-num, #s-feat { --q: 0; }
+  #s-num ul li, #s-feat ul li { --r: clamp(0, calc(var(--q) * 2.2 - var(--i) * .17), 1); opacity: var(--r);
+    transform: translate3d(0, calc((1 - var(--r)) * 46px), 0) scale(calc(.96 + var(--r) * .04)); }
+  #s-num ul li:nth-child(1), #s-feat ul li:nth-child(1) { --i: 0; } #s-num ul li:nth-child(2), #s-feat ul li:nth-child(2) { --i: 1; }
+  #s-num ul li:nth-child(3), #s-feat ul li:nth-child(3) { --i: 2; } #s-num ul li:nth-child(4), #s-feat ul li:nth-child(4) { --i: 3; }
+  #s-num ul li:nth-child(5), #s-feat ul li:nth-child(5) { --i: 4; } #s-num ul li:nth-child(6), #s-feat ul li:nth-child(6) { --i: 5; }
+
+  #s-num { width: min(1120px, 88vw); text-align: center; }
+  #s-num h2 { text-align: center; max-width: none; margin-inline: auto; font-size: clamp(2.2rem, 1rem + 3vw, 4rem); }
+  #s-num .eyebrow { justify-content: center; }
+  #s-num ul { grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 2.6rem; text-align: left; }
+  #s-num li { border: 0; padding: 26px 28px 24px; border-radius: 22px; background: rgba(255,255,255,.72); box-shadow: 0 24px 50px -30px rgba(18,21,79,.5), inset 0 1px 0 #fff; }
+  #s-num li:first-child { background: #12154f; color: #fff; box-shadow: 0 30px 60px -28px rgba(18,21,79,.8); }
+  #s-num li:first-child b { color: #fff; } #s-num li:first-child span { color: rgba(255,255,255,.75); }
+  #s-num b { font-size: clamp(2.4rem, 1.2rem + 2.8vw, 4.2rem); font-variant-numeric: tabular-nums; }
+  #s-num span { display: flex; align-items: center; gap: .55rem; margin-top: .7rem; }
+  #s-num span::before { content: ""; width: 18px; height: 2px; border-radius: 2px; background: #2c64f2; }
+
+  #s-feat { width: min(1120px, 88vw); text-align: center; }
+  #s-feat h2 { text-align: center; max-width: none; margin: 0 auto 2.4rem; font-size: clamp(2.2rem, 1rem + 3vw, 4rem); }
+  #s-feat .eyebrow { justify-content: center; }
+  #s-feat ul { grid-template-columns: repeat(3, 1fr); gap: 16px; text-align: left; }
+  #s-feat li { border: 0; padding: 26px 26px 24px; border-radius: 22px; background: rgba(10,18,48,.5); border: 1px solid rgba(255,255,255,.16);
+    box-shadow: 0 30px 60px -34px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.12); }
+  #s-feat li::before { position: absolute; right: 24px; top: 26px; margin: 0; }
+  #s-feat li { position: relative; }
+  #s-feat .fi { width: 44px; height: 44px; padding: 10px; box-sizing: border-box; border-radius: 14px; background: #fff; fill: none; stroke: #2c64f2; stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round; margin-bottom: 1.1rem; display: block; }
+  #s-feat li:last-child .fi path { fill: #2c64f2; stroke: none; }
+  #s-feat h3 { font-size: 1.2rem; } #s-feat p { font-size: .98rem; }
+  @media (max-aspect-ratio: 1/1) {
+    #s-num ul, #s-feat ul { grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 1.6rem; }
+    #s-num li, #s-feat li { padding: 16px 16px 14px; border-radius: 16px; }
+    #s-num b { font-size: 2rem; } #s-num span { font-size: .8rem; }
+    #s-feat .fi { width: 34px; height: 34px; padding: 7px; border-radius: 10px; margin-bottom: .7rem; }
+    #s-feat h3 { font-size: .95rem; } #s-feat p { font-size: .8rem; } #s-feat li::before { display: none; }
+    #s-num h2, #s-feat h2 { font-size: 1.9rem; } #s-feat h2 { margin-bottom: 0; }
+  }
+
+  #s-cta { top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+  #s-cta.on { pointer-events: none; } #s-cta.on > * { pointer-events: auto; }
+
+  /* ===== window-redraw page: calmer numbers, platform and dashboard ===== */
+  #s-num ul li, #s-feat ul li { transform: translate3d(0, calc((1 - var(--r)) * 18px), 0); }
+  #s-num li, #s-num li:first-child { background: none; box-shadow: none; border-radius: 0; color: inherit; padding: 1.1rem 0 1.4rem; border-top: 1px solid rgba(18,21,79,.22); }
+  #s-num li:first-child b { color: var(--navy); } #s-num li:first-child span { color: #3a4070; }
+  #s-num ul { gap: 0 3vw; }
+  #s-num span::before { display: none; }
+  #s-feat li { background: none; box-shadow: none; border: 0; border-radius: 0; border-top: 1px solid rgba(255,255,255,.3); padding: 1.1rem 0 1.6rem; }
+  #s-feat ul { gap: 0 3vw; }
+  #s-feat li::before { display: none; }
+  #s-feat .fi { width: 22px; height: 22px; padding: 0; border-radius: 0; background: none; stroke: #fff; stroke-width: 1.6; margin-bottom: .8rem; opacity: .9; }
+  #s-feat li:last-child .fi path { fill: #fff; }
+  #s-dash .dash__frame { --k: min(1, calc(var(--t) * 3.2)); border: 0; border-radius: 14px;
+    transform: translate3d(0, calc((1 - var(--k)) * 24px), 0);   /* flat: the 3D tilt sometimes left the screenshot unpainted */
+    box-shadow: 0 40px 80px -50px rgba(18,21,79,.55), 0 10px 24px -16px rgba(18,21,79,.25); }
+  #s-dash .dash__sheen { display: none; }
+  #s-dash .dash__stage { perspective: none; }
+  #s-dash .dash__screen { border-radius: 14px; }
+  @media (max-aspect-ratio: 1/1) { #s-num li, #s-feat li { padding: .8rem 0 1rem; } #s-dash .dash__screen { border-radius: 10px; } #s-dash .dash__frame { border-radius: 10px; } }
+
+  /* ===== window-redraw page: refined cards ===== */
+  #s-num ul, #s-feat ul { gap: 14px; }
+  #s-num li, #s-num li:first-child { padding: 24px 26px 22px; border: 1px solid rgba(255,255,255,.75); border-radius: 20px;
+    background: linear-gradient(180deg, rgba(255,255,255,.66), rgba(255,255,255,.46)); box-shadow: 0 18px 40px -28px rgba(18,21,79,.45); }
+  #s-num li:first-child b { color: var(--navy); } #s-num li:first-child span { color: #3a4070; }
+  #s-num span { margin-top: .55rem; font-size: .9rem; }
+  #s-num span::before { display: block; content: ""; width: 6px; height: 6px; border-radius: 50%; background: #2c64f2; }
+  #s-num h2 .hw::before, #s-num h2 span::before { content: none !important; display: none !important; }
+  #s-feat li { padding: 24px 24px 22px; border: 1px solid rgba(255,255,255,.24); border-radius: 20px;
+    background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.07)); box-shadow: 0 20px 44px -30px rgba(8,16,48,.55); }
+  #s-feat li::before { display: block; position: absolute; right: 22px; top: 24px; margin: 0; opacity: .55; }
+  #s-feat .fi { width: 40px; height: 40px; padding: 9px; box-sizing: border-box; border-radius: 12px; background: rgba(255,255,255,.16);
+    border: 1px solid rgba(255,255,255,.22); stroke: #fff; stroke-width: 1.6; margin-bottom: 1rem; opacity: 1; }
+  @media (max-aspect-ratio: 1/1) { #s-num li, #s-num li:first-child, #s-feat li { padding: 14px 14px 12px; border-radius: 14px; } #s-feat .fi { width: 32px; height: 32px; padding: 6px; } #s-feat li::before { display: none; } }
+
+  #s-dash { display: none !important; }
+</style><style id="portfolio-redact">.nums dd,#s-num li b{filter:blur(9px);user-select:none}</style>
+
+<style>/* portfolio copy: client details hidden */ #s-logos,#s-gl,#s-num{visibility:hidden!important}</style>
+</head>
+<body>
+<div id="stage">
+  <img id="sky" src="sky.jpg" alt="">
+  <div id="drift"><div class="run b"><img src="drift-hq.png" alt=""><img src="drift-hq.png" alt=""></div><div class="run a"><img src="drift-hq.png" alt=""><img src="drift-hq.png" alt=""></div></div>
+  <img id="win" src="window-frame.svg" alt="">
+  <div id="wallfill" aria-hidden="true"></div>
+  <div id="blue"></div><!-- the text section goes above this veil, scroll 0.22–0.42 -->
+  <img id="wakeimg" src="wake.jpg" alt="">
+  <div id="wakefill"></div>
+  <div id="space"></div>
+  <div id="stars"><i></i><i></i><i></i></div>
+  <canvas id="planet"></canvas>
+  <img id="jet" src="jet-hq.png" alt="">
+</div>
+<nav id="nav"><a class="logo" href="#"><img src="brand/brand-logo-white.svg" alt="">Travel</a>
+  <div class="links"><a href="#">Mobile app</a><a href="#">Why us</a><a href="#">Platform</a><a href="#">Contact</a></div>
+  <a class="login" href="#">Log in</a><a class="btn pri" href="#">Get started</a></nav>
+<!-- v66 content sections. data-r = "in-start in-end out-start out-end" on the film timeline c = scroll × SPAN (E = end of the track, SPAN); all text from ~/Developer/travel-web -->
+<div id="copy2"><div class="blk hero-w" id="s-h1" data-r="-1 0 0.03 0.08" aria-hidden="true">From request</div>
+  <div class="blk hero-w" id="s-h2" data-r="-1 0 0.03 0.08" aria-hidden="true">to approval</div>
+  <h1 class="sr-only">From request to approval, all in one workflow.</h1>
+  <p class="blk" id="s-hp" data-r="-1 0 0.03 0.08">Book, approve, and manage every trip from one platform.</p>
+  <div class="blk" id="s-scroll" data-r="-1 0 0.02 0.05" aria-hidden="true"><span></span>Scroll</div>
+  <button type="button" class="blk" id="s-trig" data-r="-1 0 E99 E100" aria-haspopup="dialog" aria-controls="s-search">
+    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+    <span class="tx"><b>Where to?</b><small>Flight · Hotel · Car rental · Extra services</small></span><span class="go">Search</span></button>
+  <div id="dim" aria-hidden="true"></div>
+  <div class="sheet" id="s-search" role="dialog" aria-modal="true" aria-label="Search trips"><button type="button" id="s-close" aria-label="Close search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><form class="search" id="search" novalidate aria-label="Search trips">
+            <div class="search__card">
+            <div class="search__top">
+              <div class="tabs" role="tablist" aria-label="What are you booking?">
+                <button type="button" role="tab" class="tab is-active" aria-selected="true" data-tab="flight">
+                  <svg viewBox="72 7 616 616" style="stroke-width:44" aria-hidden="true"><path d="M232 251H605A57.5 57.5 0 0 1 605 366H470L290 543H256Q232 543 243 521L310 366H195Q160 366 148 333L107 205Q97 177 127 177H160Q185 177 198 199Z"/><path d="M323 251L262 128Q245 87 285 87H318Q330 87 340 97L492 251"/></svg>
+                  Flight</button>
+                <button type="button" role="tab" class="tab" aria-selected="false" data-tab="hotel">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/><path d="M9 21V8a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v13"/><path d="M5 10h1.5"/><path d="M5 13h1.5"/><path d="M5 16h1.5"/><path d="M11.5 10v4"/><path d="M14.5 10v4"/><path d="M11.5 12h3"/><path d="M12 21v-3.5h2V21"/></svg>
+                  Hotel</button>
+                <button type="button" role="tab" class="tab" aria-selected="false" data-tab="car">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v5a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M6 10l1.2-3.6A2 2 0 0 1 9.1 5h5.8a2 2 0 0 1 1.9 1.4L18 10"/><path d="M4.5 9.5 3 9"/><path d="M19.5 9.5 21 9"/><path d="M7.5 13.5h2"/><path d="M14.5 13.5h2"/></svg>
+                  Car rental</button>
+                <button type="button" role="tab" class="tab" aria-selected="false" data-tab="extra">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.0Q12.63 4.87 15.5 5.5Q12.63 6.13 12 9.0Q11.37 6.13 8.5 5.5Q11.37 4.87 12 2.0Z"/><path d="M18 9.0Q18.63 11.87 21.5 12.5Q18.63 13.13 18 16.0Q17.37 13.13 14.5 12.5Q17.37 11.87 18 9.0Z"/><path d="M7 12.5Q7.72 15.78 11 16.5Q7.72 17.22 7 20.5Q6.28 17.22 3 16.5Q6.28 15.78 7 12.5Z"/></svg>
+                  Extra services</button>
+                <span class="tabs__ink" aria-hidden="true"></span>
+              </div>
+            </div>
+  
+            <div class="search__panes">
+              <!-- Flight -->
+              <div class="pane is-active" data-pane="flight" role="tabpanel">
+                <div class="fields">
+                  <div class="field field--od">
+                    <div class="field__cell combo" data-combo="from">
+                      <svg class="field__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 22h20"/><path d="M6.4 17.4 3 14l2-1 3 1.5L12 12 6 7l2.5-1 7.5 4 3.5-1.8a1.9 1.9 0 0 1 1.7 3.4L7.9 18a1.5 1.5 0 0 1-1.5-.6z"/></svg>
+                      <span class="field__label" id="lbl-from">From</span>
+                      <input id="from" name="from" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="list-from" aria-labelledby="lbl-from" value="Riyadh" data-code="RUH" />
+                      <span class="field__code">RUH</span>
+                      <ul class="combo__list" id="list-from" role="listbox" hidden></ul>
+                    </div>
+                    <button type="button" class="swap" aria-label="Swap origin and destination">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg>
+                    </button>
+                    <div class="field__cell combo" data-combo="to">
+                      <svg class="field__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 22h20"/><path d="M3.8 9.4 4 5l2 .6 1.5 3 4 1.2L11 3l2.4.8 2.6 8 3.9 1.1a1.9 1.9 0 0 1-1 3.6L4.9 12.7a1.5 1.5 0 0 1-1.1-1.3z"/></svg>
+                      <span class="field__label" id="lbl-to">To</span>
+                      <input id="to" name="to" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="list-to" aria-labelledby="lbl-to" placeholder="Where to?" />
+                      <span class="field__code"></span>
+                      <ul class="combo__list" id="list-to" role="listbox" hidden></ul>
+                    </div>
+                  </div>
+                  <div class="field field--dates">
+                    <label class="field__cell">
+                      <svg class="field__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="field__label">Depart</span>
+                      <span class="field__value" data-date-label>Add date</span><input class="date-native" type="date" name="depart" required />
+                    </label>
+                    <label class="field__cell" data-return>
+                      <svg class="field__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="field__label">Return</span>
+                      <span class="field__value" data-date-label>Add date</span><input class="date-native" type="date" name="return" />
+                    </label>
+                    <button type="button" class="cell-x" data-clear-return aria-label="Remove return flight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                  </div>
+                  <div class="field field--pax">
+                    <button type="button" class="field__cell pax-toggle" aria-expanded="false" aria-controls="pax">
+                      <svg class="field__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg><span class="field__label">Travellers</span>
+                      <span class="field__value"><span data-pax-label>1 traveller</span><span class="field__sub" data-cabin-label>Economy</span></span>
+                    </button>
+                    <div class="pax" id="pax" hidden role="dialog" aria-label="Travellers and cabin class">
+                      <p class="pax__title">Travellers</p>
+                      <div class="pax__group">
+                        <div class="pax__row"><div class="pax__who"><b>Adults</b><small>12+ years</small></div><div class="stepper" data-key="adults"><button type="button" aria-label="Fewer adults"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><output>1</output><button type="button" aria-label="More adults"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button></div></div>
+                        <div class="pax__row"><div class="pax__who"><b>Children</b><small>2–11 years</small></div><div class="stepper" data-key="children"><button type="button" aria-label="Fewer children"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><output>0</output><button type="button" aria-label="More children"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button></div></div>
+                        <div class="pax__row"><div class="pax__who"><b>Infants</b><small>Under 2</small></div><div class="stepper" data-key="infants"><button type="button" aria-label="Fewer infants"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><output>0</output><button type="button" aria-label="More infants"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button></div></div>
+                      </div>
+                      <p class="pax__title">Cabin class</p>
+                      <div class="pax__cabin" role="radiogroup" aria-label="Cabin class">
+                        <label><input type="radio" name="cabin" value="Economy" checked /><span>Economy</span></label>
+                        <label><input type="radio" name="cabin" value="Business" /><span>Business</span></label>
+                        <label><input type="radio" name="cabin" value="First" /><span>First</span></label>
+                      </div>
+                      <div class="pax__saved">
+                        <label class="pax__find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input type="search" placeholder="Find a traveller" aria-label="Find a traveller" autocomplete="off" /></label>
+                        <ul class="pax__people" aria-label="Saved travellers"></ul>
+                      </div>
+                      <button type="button" class="btn btn--primary btn--block pax__done"><span>Done</span></button>
+                    </div>
+                  </div>
+
+                </div>
+                <div class="legs" hidden>
+                  <div class="legs__list"></div>
+                </div>
+
+              </div>
+              <!-- Hotel -->
+              <div class="pane" data-pane="hotel" role="tabpanel" hidden>
+                <div class="fields">
+                  <label class="field field__cell field--grow"><span class="field__label">Destination</span><input name="city" placeholder="City or hotel" /></label>
+                  <div class="field field--dates">
+                    <label class="field__cell"><span class="field__label">Check-in</span><span class="field__value" data-date-label>Add date</span><input class="date-native" type="date" name="checkin" /></label>
+                    <label class="field__cell"><span class="field__label">Check-out</span><span class="field__value" data-date-label>Add date</span><input class="date-native" type="date" name="checkout" /></label>
+                  </div>
+                  <label class="field field__cell"><span class="field__label">Guests</span>
+                    <select name="guests"><option>1 guest · 1 room</option><option>2 guests · 1 room</option><option>2 guests · 2 rooms</option><option>3 guests · 2 rooms</option></select></label>
+                </div>
+              </div>
+              <!-- Car -->
+              <div class="pane" data-pane="car" role="tabpanel" hidden>
+                <div class="fields">
+                  <label class="field field__cell field--grow"><span class="field__label">Pick-up</span><input name="pickup" placeholder="Airport, city or address" /></label>
+                  <div class="field field--dates">
+                    <label class="field__cell"><span class="field__label">From</span><span class="field__value" data-date-label>Add date</span><input class="date-native" type="date" name="carFrom" /></label>
+                    <label class="field__cell"><span class="field__label">Until</span><span class="field__value" data-date-label>Add date</span><input class="date-native" type="date" name="carTo" /></label>
+                  </div>
+                  <label class="field field__cell"><span class="field__label">Car type</span>
+                    <select name="carType"><option>Any</option><option>Sedan</option><option>SUV</option><option>Van, 7+ seats</option><option>With driver</option></select></label>
+                </div>
+              </div>
+              <!-- Extras -->
+              <div class="pane" data-pane="extra" role="tabpanel" hidden>
+                <div class="fields">
+                  <label class="field field__cell field--grow"><span class="field__label">Service</span>
+                    <select name="service"><option>Visa services</option><option>Travel insurance</option><option>Airport reception</option><option>Executive lounge</option><option>Booking change</option></select></label>
+                  <label class="field field__cell"><span class="field__label">For travel on</span><span class="field__value" data-date-label>Add date</span><input class="date-native" type="date" name="extraDate" /></label>
+                </div>
+              </div>
+            </div>
+  
+
+            </div>
+            <div class="search__foot">
+              <div class="trip-add" data-only="flight">
+                <button type="button" class="trip-add__btn">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add return or multi-city</span>
+                </button>
+              </div>
+              <button class="search__go" type="submit">
+                <span class="search__icon"><svg class="i-search" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+                <svg class="i-plane" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12.5l19-8-5 16-4-6.5z"/></svg></span>
+                <span class="search__text">Search</span>
+              </button>
+            </div>
+            <p class="search__status" role="status" aria-live="polite"></p>
+          </form></div></div>
+<div id="copy">
+  
+
+  <section class="blk light" id="s-feat" data-r="0.422 0.464 0.72 0.76"><span class="eyebrow">The platform</span><h2>We’ll get your team flying</h2><ul>
+    <li><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.2-3 7.6-7 9-4-1.4-7-4.8-7-9V6z"/><path d="M8.6 12.2l2.4 2.4 4.6-4.8"/></svg><h3>Within your policies</h3><p>Every request is checked against your travel policy.</p></li>
+    <li><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.4"/><circle cx="6" cy="18" r="2.4"/><circle cx="18" cy="12" r="2.4"/><path d="M8.4 6H11a3 3 0 0 1 3 3v0a3 3 0 0 0 1.6 2.6M8.4 18H11a3 3 0 0 0 3-3v0a3 3 0 0 1 1.6-2.6"/></svg><h3>Approval flows</h3><p>Approval chains or auto-approve rules.</p></li>
+    <li><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M4 4l16 16"/></svg><h3>No more paperwork</h3><p>Trips and purchases, with ERP integration.</p></li>
+    <li><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><circle cx="16.5" cy="14.5" r="1.3"/></svg><h3>Budgets and per diem</h3><p>Travel budgets and traveller’s per diem.</p></li>
+    <li><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg><h3>Billing and VAT</h3><p>Detailed billing, redeemable VAT, ZATCA compliant.</p></li>
+    <li><svg class="fi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13.5l7.5-2.2V6.2a1.5 1.5 0 0 1 3 0v5.1l7.5 2.2v1.8l-7.5-1.6v3.8l2 1.5V21L12 20l-3.5 1v-2l2-1.5v-3.8L3 15.3z"/></svg><h3>Airlines, hotels, cars</h3><p>And all the extras you need, robust and secure.</p></li></ul></section>
+  <section class="blk dark" id="s-num" data-r="0.215 0.255 0.385 0.42"></section>
+  <section class="blk light" id="s-app" data-r="1.56 1.61 E-0.2 E-0.15"><div class="appx">
+    <div class="appx__copy"><span class="eyebrow">Mobile app</span><h2>Get the app</h2><p>Request a trip, get it approved and fly, all from your phone.</p>
+      <ol class="appx__steps" aria-label="A trip in the app"><li class="on"><b>Search</b><small>Flights, hotels and cars in one place.</small></li><li><b>Compare</b><small>Recommended and cheapest fares, side by side.</small></li><li><b>Pick a fare</b><small>Baggage, cancellation and date change, clear before you choose.</small></li><li><b>Review</b><small>See what your company covers, then confirm.</small></li><li><b>Booked</b><small>Your e-tickets are on their way.</small></li></ol>
+      <div class="appx__stores"><a href="#" aria-label="Download on the App Store"><img src="brand/badge-appstore.png" alt="" width="653" height="218"></a><a href="#" aria-label="Get it on Google Play"><img src="brand/badge-googleplay.png" alt="" width="653" height="218"></a></div></div>
+    <div class="appx__phones">
+      <div class="ph ph--side ph--left"><img src="brand/app/trips.webp" alt="Trips screen: a confirmed Dubai trip with flight, hotel and return" width="603" height="1311" decoding="async"></div>
+      <div class="ph ph--side ph--right"><img src="brand/app/explore.webp" alt="Explore: visa, eSIM, insurance and more services for your trip" width="603" height="1311" decoding="async"></div>
+      <div class="ph ph--main"><img class="scr on" src="brand/app/home.webp" alt="Travel app home: flight search from Riyadh to London" width="603" height="1311" decoding="async"><img class="scr" src="brand/app/results.webp" alt="Flight results with recommended and cheapest fares" width="603" height="1311" decoding="async"><img class="scr" src="brand/app/fare.webp" alt="Select fare type: Light and Flex" width="603" height="1311" decoding="async"><img class="scr" src="brand/app/review.webp" alt="Review your trip, with cabin upgrade and total" width="603" height="1311" decoding="async"><img class="scr" src="brand/app/booked.webp" alt="Booking confirmed, with booking reference" width="603" height="1311" decoding="async"></div></div></div></section>
+  <section class="blk dark" id="s-dash" data-r="0.616 0.65 0.745 0.778"><div class="dash__copy"><span class="eyebrow">For travel managers</span><h2>Full dashboard</h2><p>Trips, spending and ranks for your whole company, in one place.</p><ul class="dash__pts"><li>Trips</li><li>Spending</li><li>Ranks</li></ul></div><div class="dash__stage"><div class="dash__frame"><span class="dash__sheen" aria-hidden="true"></span><div class="dash__screen"><img src="brand/dashboard.webp" alt="Travel Corp dashboard with Company Pay wallet, cards, spending by month and latest transactions" width="1924" height="1194" decoding="sync" loading="eager"></div></div></div></section>
+  <section class="blk light" id="s-logos" data-r="1.13 1.18 1.43 1.47" aria-label="Our clients"></section>
+  <section class="blk light" id="s-gl" data-r="1.30 1.34 1.43 1.47"><span class="eyebrow">Trusted by</span></section>
+  <section class="blk light" id="s-gr" data-r="1.31 1.35 1.43 1.47"><p>Book, approve, and manage every trip from one platform.</p><div class="cta"><a class="btn pri" href="#">Get started</a></div></section>
+  <section class="blk light" id="s-cta" data-r="E-0.13 E-0.05 9 9"><span class="eyebrow">Get started</span><h2>Start your business trips</h2><p>From request to approval, all in one workflow.</p><div class="cta"><a class="btn pri" href="#">Join for free</a><a class="btn sec" href="#">Book a demo</a></div></section>
+  <footer class="blk" id="s-foot" data-r="E-0.09 E-0.02 9 9"><a href="#">About us</a><a href="#">Corporate</a><a href="#">Contact</a><a href="#">FAQ</a><a href="#">Community</a><a href="#">T&amp;C</a><a href="#">Privacy</a><span class="c">© 2026 All rights reserved</span></footer>
+</div>
+<div id="track"></div>
+<script>
+// Still images moved by scroll, like the reference: transforms and opacity only. The one canvas is the 3D planet at the end.
+// Timeline c = scroll × SPAN:  window 0–0.22 · cloud sea under a blue veil (text-section slot) 0.22–0.54 · descent through the clouds 0.54–0.70 · aircraft, night and planet 0.78–SPAN
+const wallfill = document.getElementById('wallfill'), $ = (id) => document.getElementById(id), sky = $('sky'), win = $('win'), drift = $('drift'), jet = $('jet'), space = $('space'), stars = $('stars'), wakeimg = $('wakeimg'), wakefill = $('wakefill'), planet = $('planet'), blue = $('blue');
+{ const mk = (n, a) => Array.from({ length: n }, () => `${(Math.random() * 100).toFixed(2)}vw ${(Math.random() * 114).toFixed(2)}vh 0 ${Math.random() < 0.12 ? 0.8 : 0.3}px rgba(${220 + Math.random() * 35 | 0},${228 + Math.random() * 27 | 0},255,${(a * (0.35 + 0.65 * Math.random())).toFixed(2)})`).join(','); [[150, 0.55], [70, 0.9], [45, 1]].forEach(([n, a], i) => { stars.children[i].style.boxShadow = mk(n, a); }); }
+const clamp = (x) => Math.min(1, Math.max(0, x)), seg = (p, a, b) => clamp((p - a) / (b - a)), ease = (t) => t * t * (3 - 2 * t);
+let cur = 0, raf = 0;
+const KW = 0.78;   // size of the cloud-wake photo behind the aircraft
+const AT = new URLSearchParams(location.search).has('at') ? +new URLSearchParams(location.search).get('at') : null;   // ?at=0.4 freezes the page at that scroll progress (for checking)
+const SPAN0 = 1800 / 1300, SPAN = SPAN0 * 2000 / 1700;   // the scenes up to the whole globe keep their timing (SPAN0); #track grew to 2100vh for the last part, where the planet grows again at the top
+const SPANX = SPAN * 2900 / 2000;   // v9: the page scrolls on past the film's end (c = SPAN), where the film holds still
+const LOGO_POS = { x: innerWidth / 2, y: innerHeight * 2 };
+function frame() {
+  raf = 0;
+  const vh = innerHeight, max = document.documentElement.scrollHeight - vh, target = AT !== null ? AT : (max > 0 ? clamp(scrollY / max) : 0);
+  cur += (target - cur) * 0.22; if (AT !== null || Math.abs(target - cur) < 0.0003) cur = target;
+  const c = cur * SPANX;
+  // window
+  const a = seg(c, 0, 0.22), k = ease(seg(a, 0.08, 0.80)), s = 1 + 5.8 * (0.10 * a + 0.90 * k);
+  const wideW = innerWidth > innerHeight, K = 1, U = 0, sK = s * (K + (1 - K) * k);   // v6: starts smaller and higher, returns to the approved zoom
+  win.style.transform = `translate3d(-49.25%, calc(-50.05% - ${U.toFixed(1)}px), 0) scale(${sK.toFixed(4)})`;
+  win.style.visibility = a >= 1 ? 'hidden' : 'visible';
+  wallfill.style.transform = win.style.transform; wallfill.style.visibility = win.style.visibility;
+  // sky: the photo's horizon (HZ of its height) starts low in the pane and rises to the top; the view then drifts slowly
+  // over the cloud sea (the slot for the text section) and finally sinks through it and the streak clouds below
+  const HZ = 0.2100, h = sky.offsetHeight, travel = h - vh, y0 = Math.max(0, HZ * h - 0.76 * vh), y1 = Math.min(travel, HZ * h - 0.06 * vh);
+  const slot = seg(c, 0.22, 0.54), b = ease(seg(c, 0.54, 0.70)), y2 = y1 + (travel - y1) * 0.46;
+  const y = y0 + (y1 - y0) * a + (y2 - y1) * slot + (travel - y2) * b;
+  sky.style.transform = `translate3d(-50%, ${(-y).toFixed(1)}px, 0)`;
+  drift.style.transform = `translate3d(0, ${(-(y - y0)).toFixed(1)}px, 0)`;
+  drift.style.visibility = y - y0 > vh ? 'hidden' : 'visible';
+  // translucent blue veil over the cloud sea while the text section is on screen
+  blue.style.opacity = (ease(seg(c, 0.39, 0.46)) * (1 - ease(seg(c, 0.54, 0.61)))).toFixed(3);
+  // Ending, two separate scenes in one direction:
+  //   A  the aircraft climbs dead straight from below the bottom edge to above the top edge, growing a little; the night opens behind its wings
+  //   B  once it has left, the night Earth rises from the bottom as a large arc, then pulls away into a whole globe
+  const j = seg(c, 0.78, SPAN0), jh0 = jet.offsetHeight, S = planet.offsetHeight;
+  const jp = seg(j, 0.02, 0.60), pr = seg(j, 0.50, 0.995);
+  const jm = jp * jp * (3 - 2 * jp) * 0.35 + jp * 0.65, jsc = Math.min((1.02 + 0.30 * jm) * vh / jh0, 1.25 * innerWidth / jet.offsetWidth), jyy = vh * 1.02 + jsc * jh0 * 0.5 - (vh * 1.04 + jsc * jh0) * jm;
+  jet.style.visibility = jp > 0 && jp < 1 ? 'visible' : 'hidden';
+  jet.style.transform = `translate3d(-50%, ${(jyy - jh0 / 2).toFixed(1)}px, 0) scale(${jsc.toFixed(4)})`;
+  const cB = jyy - jsc * jh0 * 0.064;   // the line under the wings where the night begins
+  // stars show only where night has arrived (below the wing line), then drift slowly as the planet rises
+  const sA = 0.485 * innerWidth / 2 + 0.875 * (cB + vh * 0.03), sG = (g) => `linear-gradient(${g}deg, transparent ${sA.toFixed(0)}px, #000 ${(sA + vh * 0.06).toFixed(0)}px)`;
+  const sM = jp < 1 ? `${sG(151)} left top / 50.05% 100% no-repeat, ${sG(209)} right top / 50.05% 100% no-repeat` : 'none';
+  stars.style.opacity = jp > 0 ? 0.5 : 0; stars.style.webkitMask = sM; stars.style.mask = sM;
+  stars.style.transform = `translate3d(0, ${(-vh * 0.10 * j).toFixed(1)}px, 0)`;
+  // the cloud-wake photo travels with the aircraft, the point under the wings pinned to cB; plain night continues below it
+  const wT = cB - innerWidth * 0.262;
+  wakeimg.style.opacity = jp > 0 ? 1 : 0;
+  wakeimg.style.transform = `translate3d(-50%, ${wT.toFixed(1)}px, 0) scale(${KW})`;   // scaled about that point (see transform-origin)
+  wakefill.style.opacity = wakeimg.style.opacity; wakefill.style.transform = `translate3d(0, ${(wT + innerWidth * (0.262 + 0.838 * KW) - 2).toFixed(1)}px, 0)`;
+  space.style.opacity = ease(seg(jp, 0.80, 1)).toFixed(3);
+  // the planet rises as a large arc, then, as scrolling continues, pulls away: it shrinks and settles as a whole globe in the middle of the screen
+  const sm = (x) => x * x * x * (x * (x * 6 - 15) + 10), pUp = sm(seg(pr, 0, 0.50)), pAway = sm(seg(pr, 0.42, 1));
+  const pTop = sm(seg(c, SPAN0 + 0.03, SPAN));   // scrolling on: the globe grows again, rising to the top of the screen as a large arc
+  const pOut = sm(seg(c, SPANX - 0.2, SPANX - 0.13));   // v12: gone before the closing call to action
+  const pyy = vh * (1.74 - 0.60 * pUp - 0.62 * pAway - 0.84 * pTop - 0.9 * pOut), psc = (0.94 + 0.06 * pUp) * (1 - 0.60 * pAway) + 0.62 * pTop;
+  planet.style.opacity = pr > 0 ? (1 - pOut).toFixed(3) : 0; planet.style.visibility = pOut >= 1 ? 'hidden' : 'visible';
+  LOGO_POS.x = innerWidth / 2 - innerWidth * 0.32 * pTop; LOGO_POS.y = pyy - 0.4 * S * psc; LOGO_POS.k = Math.min(1.35, Math.max(0.75, 0.75 + 0.6 * (psc - 0.4) / 0.6));
+  planet.style.transform = `translate3d(calc(-50% - ${(innerWidth * 0.32 * pTop).toFixed(1)}px), ${(pyy - S / 2).toFixed(1)}px, 0) scale(${psc.toFixed(4)})`;
+  if (window.__planet) window.__planet(j * 1.3, pr > 0 && pOut < 1);
+  copyFrame(cur); appFrame(cur); sheetFrame(cur);
+  if (cur !== target) raf = requestAnimationFrame(frame);
+}
+
+// v66: content blocks — each fades/slides in and out over its own scroll range (data-r), transforms and opacity only
+const BL = [...document.querySelectorAll('#copy .blk, #copy2 .blk')].map((el) => ({ el, r: el.dataset.r.split(' ').map((v) => v[0] === 'E' ? SPANX + +v.slice(1) : v[0] === 'S' ? SPAN + +v.slice(1) : +v) })), NAV = document.getElementById('nav'), DF = document.querySelector('.dash__frame');
+function copyFrame(p) {
+  p *= SPANX;   // the film's own timeline, so the sections stay on their scenes if the track length changes
+  const vh = innerHeight, wide = innerWidth > innerHeight;
+  NAV.classList.toggle('ink', p > 0.19 && p < 1.10);   // dark nav text while the view is over bright sky and cloud
+  for (const { el, r: [i0, i1, o0, o1] } of BL) {
+    const tin = i0 < 0 ? 1 : ease(seg(p, i0, i1)), tout = ease(seg(p, o0, o1)), o = tin * (1 - tout), dy = (1 - tin - tout) * vh * 0.05;
+    const id = el.id, ctr = id === 's-feat' || id === 's-num' ? 'translate(-50%, -50%) ' : id === 's-app' ? (wide ? 'translate(-50%, -50%) ' : 'translate(-50%, 0) ') : id === 's-dash' ? 'translate(-50%, -50%) ' : id === 's-logos' ? `translate(-50%, 0) translate3d(${(LOGO_POS.x - innerWidth / 2).toFixed(1)}px, ${Math.max(innerHeight * 0.13, LOGO_POS.y - innerHeight * 0.05 - el.offsetHeight).toFixed(1)}px, 0) scale(${(LOGO_POS.k || 1).toFixed(3)}) ` : id === 's-trig' ? `translate(-50%, 0) translate3d(0, ${(ease(seg(p, 0.03, 0.08)) * Math.max(0, vh * 0.94 - el.offsetHeight - el.offsetTop)).toFixed(1)}px, 0) ` : (id === 's-gl' || id === 's-gr') && wide ? 'translate(0, -50%) ' : id === 's-hero' && wide ? 'translate(0, -50%) ' : '';
+    el.style.opacity = o.toFixed(3); el.style.visibility = o > 0.002 ? 'visible' : 'hidden'; el.classList.toggle('on', o > 0.5);
+    el.style.transform = `${ctr}translate3d(0, ${dy.toFixed(1)}px, 0)`;
+    if (id === 's-dash') DF.style.setProperty('--t', seg(p, i0, o1).toFixed(4));
+    if (id === 's-num' || id === 's-feat') { const q = seg(p, i0, i1 + (o0 - i1) * 0.45); el.style.setProperty('--q', q.toFixed(4)); }
+  }
+}
+addEventListener('load', () => document.querySelectorAll('#copy img').forEach((im) => im.decode && im.decode().catch(() => {})));
+const APPB = BL.find((b) => b.el.id === 's-app'), APPL = [...document.querySelectorAll('.appx__steps li')], APPS = [...document.querySelectorAll('.ph--main .scr')];
+let appStep = 0;
+function appFrame(p) {
+  const [i0, i1, o0] = APPB.r, n = APPL.length, st = Math.min(n - 1, Math.floor(seg(p * SPANX, i1, o0 - 0.01) * n));
+  if (st === appStep) return; appStep = st;
+  APPL.forEach((li, k) => li.classList.toggle('on', k === st)); APPS.forEach((im, k) => { im.classList.toggle('prev', im.classList.contains('on') && k !== st); if (k !== st && !im.classList.contains('prev')) im.classList.remove('prev'); im.classList.toggle('on', k === st); });
+}
+// v9: the search sheet
+const TRIG = document.getElementById('s-trig'), SHEET = document.getElementById('s-search');
+const openSheet = (on) => { document.body.classList.toggle('sheet-open', on); TRIG.setAttribute('aria-expanded', on);
+  if (on) setTimeout(() => { const f = SHEET.querySelector('#to'); f && f.focus({ preventScroll: true }); }, 350); else TRIG.focus({ preventScroll: true }); };
+TRIG.addEventListener('click', () => openSheet(true));
+document.getElementById('s-close').addEventListener('click', () => openSheet(false));
+document.getElementById('dim').addEventListener('click', () => openSheet(false));
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('sheet-open') && !SHEET.querySelector('[aria-expanded="true"]')) openSheet(false); });
+function sheetFrame(p) { if (p * SPANX > 0.03 && document.body.classList.contains('sheet-open')) openSheet(false); }
+// redesign: headings reveal word by word
+document.querySelectorAll('#copy .blk h2, #copy2 .blk h2').forEach((h) => { let n = 0;
+  const walk = (node) => [...node.childNodes].forEach((c) => { if (c.nodeType === 3) { const f = document.createDocumentFragment();
+    c.textContent.split(/(\s+)/).forEach((w) => { if (!w) return; if (/^\s+$/.test(w)) { f.append(w); return; } const sp = document.createElement('span'); sp.className = 'hw'; sp.style.setProperty('--i', n++); sp.textContent = w; f.append(sp); });
+    c.replaceWith(f); } else if (c.nodeType === 1) walk(c); }); walk(h); });
+const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+addEventListener('scroll', kick, { passive: true }); addEventListener('resize', kick); addEventListener('load', kick); kick();
+</script>
+<script src="brand/search.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js" } }</script>
+<script type="module">
+// The planet: night side of the Earth — city lights, a thin blue atmosphere and a sliver of dawn on one edge. It turns slowly by itself while on screen.
+import * as THREE from 'three';
+const cv = document.getElementById('planet'), TX = 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r180/examples/textures/planets/';
+const r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true });
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50); cam.position.z = 5.687;     // globe fills 80 % of the canvas
+const TX2 = 'https://raw.githubusercontent.com/mrdoob/three.js/r180/examples/textures/planets/';   // second source if the first is blocked or fails
+const L = new THREE.TextureLoader(), tex = (f, srgb = true) => { const t = new THREE.Texture(); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16;
+  const got = (im) => { t.image = im; t.needsUpdate = true; draw(); }, IL = new THREE.ImageLoader(); IL.setCrossOrigin('anonymous');
+  // the three maps sit next to this page; the two web sources are only fallbacks
+  IL.load(f, got, undefined, () => { console.warn('planet texture: local copy failed, trying the web', f); IL.load(TX + f, got, undefined, () => IL.load(TX2 + f, got, undefined, () => console.error('planet texture failed to load', f))); }); return t; };
+const SUN = new THREE.Vector3(3.0, 0.5, -2.3).normalize();                                    // behind the globe: a crescent of dawn on the upper right
+// 4K day, night-lights and bump/roughness/cloud maps, blended per pixel: city lights fade out through a soft terminator, clouds dim them,
+// No sun glint on the oceans and nothing added on the globe's edge (user): the planet shows as its maps are.
+const globe = new THREE.Mesh(new THREE.SphereGeometry(1, 192, 128), new THREE.ShaderMaterial({
+  uniforms: { tDay: { value: tex('earth_day_4096.jpg') }, tNight: { value: tex('earth_night_4096.jpg') }, tBRC: { value: tex('earth_bump_roughness_clouds_4096.jpg', false) }, sun: { value: SUN } },
+  vertexShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vP; void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+  fragmentShader: `uniform sampler2D tDay, tNight, tBRC; uniform vec3 sun; varying vec2 vUv; varying vec3 vN; varying vec3 vP;
+    void main(){
+      vec3 N = normalize(vN);
+      float d = dot(N, sun), day = smoothstep(-0.16, 0.36, d);
+      vec3 brc = texture2D(tBRC, vUv).rgb; float cl = smoothstep(0.22, 1.0, brc.b);
+      vec3 land = texture2D(tDay, vUv).rgb;
+      vec3 lit = mix(land, vec3(1.0), cl * 0.92) * (max(d, 0.0) * 1.9 + 0.04) * vec3(1.0, 0.96, 0.90);
+      vec3 nt = texture2D(tNight, vUv).rgb;
+      vec3 lights = pow(nt, vec3(1.25)) * vec3(1.0, 0.80, 0.52) * 3.4 * (1.0 - cl * 0.8);
+      vec3 moon = mix(land, vec3(0.75), cl * 0.6) * vec3(0.030, 0.042, 0.075);                 // the night side is never dead black: faint moonlit land and cloud
+      vec3 col = mix(lights + moon, lit, day);
+      // no rim light on the globe itself (user): the blue glow lives only in the shell behind it
+      gl_FragColor = vec4(col, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` }));
+const tilt = new THREE.Group(); tilt.rotation.z = 0.36; tilt.add(globe); scene.add(tilt);
+// a shell of air outside the limb: a soft deep-blue glow that comes from behind the planet and fades into the black over about half a radius
+const HALO = 1.49;
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(HALO, 128, 96), new THREE.ShaderMaterial({
+  uniforms: { sun: { value: SUN }, R: { value: HALO } }, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: 'varying vec3 vP; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+  fragmentShader: `uniform vec3 sun; uniform float R; varying vec3 vP;
+    void main(){
+      vec3 D = normalize(vP - cameraPosition), c = cameraPosition + D * dot(-cameraPosition, D);   // point of the view ray nearest the planet's centre
+      float h = clamp((length(c) - 1.0) / (R - 1.0), 0.0, 1.0), g = (pow(1.0 - h, 3.0) * 0.20 + pow(1.0 - h, 1.6) * 0.035);   // bright at the edge, then a soft glow spreading out from behind the planet
+      float d = dot(normalize(c), sun), k = mix(0.55, 1.0, smoothstep(-0.55, 0.35, d));
+      vec3 colr = mix(vec3(0.02, 0.14, 0.80), vec3(0.08, 0.32, 1.0), exp(-h * 5.0) * 0.6);   // deep blue, not pale
+      gl_FragColor = vec4(colr, min(g * k * 1.1, 1.0));
+      #include <colorspace_fragment>
+    }` })));
+let ang = 0, size = 0, on = false, raf = 0, t0 = performance.now();
+function draw() {
+  const s = cv.clientWidth; if (!s) return;
+  if (s !== size) { size = s; r.setPixelRatio(Math.min(devicePixelRatio, 2800 / s, 2)); r.setSize(s, s, false); }
+  const a = ang + (performance.now() - t0) * 0.000035;                                          // scroll angle + a slow drift of its own
+  globe.rotation.y = a + 3.6; r.render(scene, cam);
+}
+function loop() { raf = 0; if (!on) return; draw(); raf = requestAnimationFrame(loop); }
+window.__planet = (a, visible) => { ang = a; on = !!visible; if (on && !raf) raf = requestAnimationFrame(loop); };
+addEventListener('resize', draw); draw();
+</script>
+</body></html>
