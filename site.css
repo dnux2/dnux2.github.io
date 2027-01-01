@@ -1471,3 +1471,6 @@ a.bg-r:hover .bg-l img,a.bg-r:hover .bg-gl{opacity:1}
   .ide-out{justify-content:center;gap:14px}
   .ide-out .iph{width:min(100%,258px)}
 }
+/* the About heading reads as a heading next to the large intro */
+@media (min-width:821px){.ab-h{font-size:clamp(20px,1.7vw,26px);font-weight:560;letter-spacing:-.01em}}
+@media (max-width:820px){.ab-h{font-size:17px;font-weight:560}}
