@@ -1325,3 +1325,16 @@ a.bg-r:hover .bg-l img,a.bg-r:hover .bg-gl{opacity:1}
   .cz-list .n{width:14px;font-size:12.5px}
   .cz-list i{left:12px;right:12px;width:auto;bottom:0;height:1.5px;border-radius:2px}
 }
+/* project header: no repeated name chip, a modest title; the screens carry the attention */
+.wb-crumb{display:none}
+.wb-bar:not(:has(a,button)){display:none}
+.wb-detail .wb-title{font-size:22px;font-weight:600;letter-spacing:-.015em;line-height:1.25}
+.wb-goal{font-size:17px}
+@media (min-width:1121px){
+  .wb-detail{padding-top:22px}
+  .wb-detail > .wb-bar{grid-column:2;grid-row:1;display:flex;justify-content:flex-end;align-self:center;min-height:0;padding:0;border:0}
+  .wb-detail > .wb-title{grid-column:1;grid-row:1;margin:0;align-self:center}
+  .wb-detail > .wb-shots{margin-top:16px}
+  .wb-detail .wb-goal{margin-top:10px}
+}
+.cz-ctl[hidden]{display:none}
