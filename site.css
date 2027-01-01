@@ -1346,3 +1346,9 @@ a.bg-r:hover .bg-l img,a.bg-r:hover .bg-gl{opacity:1}
   .wb-list{gap:4px}
   .wb-grp{padding:16px 10px 6px}
 }
+/* Show more sits after the screens list, as the last, quieter step */
+@media (min-width:1121px){
+  .wb-detail > .wb-more{margin-top:24px}
+  .wb-detail > .wb-more summary{height:34px;padding:0 14px;font-size:14px}
+  .cz-list{margin-top:26px}
+}

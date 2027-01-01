@@ -55,7 +55,7 @@
       const im = el.querySelector('img'); const t = im ? im.alt : 'Screen ' + (k + 1);
       return '<li><button type="button" title="' + t.replace(/"/g, '&quot;') + '"><span class="n">' + (k + 1) + '</span><span class="t">' + (SHORT[t] || t) + '</span><i aria-hidden="true"></i></button></li>';
     }).join('') + '</ol>';
-    detail.insertBefore(list, box);
+    detail.insertBefore(list, detail.querySelector('.wb-more') || box);
     if (items.length < 2) list.hidden = true;
     c.rows = [...list.querySelectorAll('button')];
     list.addEventListener('click', e => { const b = e.target.closest('button'); if (b) c.go(c.rows.indexOf(b), true); });
@@ -102,6 +102,12 @@
   function fit() {
     all.forEach(c => {
       if (c.pane && c.pane.hidden) return;
+      /* wide screens: while Show more is open the text scrolls, the device keeps its size */
+      const detail = c.box.parentElement;
+      const wide = matchMedia('(min-width:1121px)').matches;
+      const open = wide && detail.querySelector('.wb-more[open]');
+      if (!open) { c.box.style.height = ''; c.box.style.alignSelf = ''; c.box.style.position = ''; if (wide) c.h = c.box.offsetHeight; }
+      else if (c.h) { c.box.style.height = c.h + 'px'; c.box.style.alignSelf = 'start'; c.box.style.position = 'sticky'; c.box.style.top = '0px'; }
       const cs = getComputedStyle(c.strip);
       const w = c.strip.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       const h = c.strip.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
