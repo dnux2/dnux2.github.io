@@ -1193,3 +1193,18 @@ a.bg-r:hover .bg-l img,a.bg-r:hover .bg-gl{opacity:1}
 .wk-note-t{top:-50px;font-size:19px;font-weight:560}
 .wk-note-arrow{left:56px}
 .wk-hint-t{font-size:16px;font-weight:560}
+/* project logos at one optical size: wide or light marks get more room, solid blocky ones a little less */
+.wb-tab .pic{width:36px;height:36px}
+#t-travel .pi{width:26px;height:26px}
+#t-web .pi{width:24px;height:24px}
+#t-checknusuk .pi{width:26px;height:26px}
+#t-tdfq .pi{width:22px;height:22px}
+#t-seen .pi{width:22px;height:22px}
+#t-najma .pi{width:34px;height:34px}
+.wb-crumb img.pi[src*="najma"]{width:16px;height:16px}
+@media (max-width:820px){
+  #t-travel .pi,#t-checknusuk .pi{width:22px;height:22px}
+  #t-web .pi{width:20px;height:20px}
+  #t-tdfq .pi,#t-seen .pi{width:19px;height:19px}
+  #t-najma .pi{width:28px;height:28px}
+}
