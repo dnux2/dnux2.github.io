@@ -1399,3 +1399,9 @@ a.bg-r:hover .bg-l img,a.bg-r:hover .bg-gl{opacity:1}
   .dcap h3{font-size:16px}
   .dcap p{font-size:14.5px}
 }
+/* laptops: less empty black between the code and Skills */
+@media (min-width:821px){
+  #github{padding-bottom:64px}
+  #skills{padding-top:40px}
+  .sk-six{height:clamp(260px,24vw,360px)}
+}
