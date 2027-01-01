@@ -257,8 +257,11 @@
       cards = [...ab.querySelectorAll('.pj-it')], word = ab.querySelector('.pj-w'),
       dock = ab.querySelector('.pj-dock'), dh = dock.querySelector('.pj-dh'), dt = dock.querySelector('.pj-dt'),
       ds = dock.querySelector('.pj-ds'), work = document.getElementById('work'), anchor = ab.querySelector('.ab-anchor');
-    const label = lit.textContent; lit.setAttribute('aria-label', label);
-    lit.innerHTML = label.split(' ').map(w => '<span class="w" aria-hidden="true">' + w + '</span>').join(' ');
+    const label = lit.textContent.replace(/\s+/g, ' ').trim(); lit.setAttribute('aria-label', label);
+    // each line of the intro keeps its own row; words light up one by one across the lines
+    const wrapW = t => t.trim().split(' ').map(w => '<span class="w" aria-hidden="true">' + w + '</span>').join(' ');
+    const lines = [...lit.querySelectorAll('.ln')];
+    lit.innerHTML = lines.length ? lines.map(l => '<span class="ln">' + wrapW(l.textContent) + '</span>').join(' ') : wrapW(label);
     const words = [...lit.querySelectorAll('.w')], cl = v => Math.min(1, Math.max(0, v));
     const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
     const GAP = [205, -50];   /* a point in the empty space between the mark's top bowl and its middle stroke */

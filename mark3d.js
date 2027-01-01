@@ -66,7 +66,8 @@ async function main() {
   const rimA = new THREE.DirectionalLight(glow, 4); rimA.position.set(-3, 1.5, -3); scene.add(rimA);
   const rimB = new THREE.PointLight(glow, 12, 12, 1.6); rimB.position.set(2.4, -1.6, 1.8); holder.add(rimB);
 
-  const composer = new EffectComposer(renderer);
+  // the composer draws into a multisampled target so the mark's edges stay smooth (no stair-stepping)
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.5, 0.7);
   composer.addPass(bloom);
@@ -114,7 +115,7 @@ async function main() {
   canvas.addEventListener('pointerdown', e => {
     drag = { x: e.clientX, t: performance.now(), id: e.pointerId };
     canvas.setPointerCapture(e.pointerId);
-    root.classList.add('dragged');
+    root.classList.add('dragged', 'dragging');
   });
   canvas.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.id) return;
@@ -124,9 +125,11 @@ async function main() {
     drag.x = e.clientX; drag.t = now;
     if (reduce) still();
   });
-  const end = e => { if (drag && e.pointerId === drag.id) drag = null; };
+  const end = e => { if (drag && e.pointerId === drag.id) { drag = null; root.classList.remove('dragging'); } };
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
+  // until someone drags it, the mark gives a short extra turn now and then, so it reads as something you can move
+  if (!reduce) { let n = 0; const nudge = () => { if (root.classList.contains('dragged') || n++ > 3) return; if (scrollY < 40 && visible) { vel += 5; run && run(); } setTimeout(nudge, 6500); }; setTimeout(nudge, 1800); }
   addEventListener('pointermove', e => { if (e.pointerType === 'mouse') leanT = (e.clientY / innerHeight - 0.5) * 0.5; }, { passive: true });
 
   const draw = (p, now) => {
