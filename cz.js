@@ -9,23 +9,23 @@
     'Flight results with sort, filters and airline chips': 'Flight results',
     'Fare type sheet with baggage and change rules': 'Fare types',
     'Review your trip, with the company policy note before the pay button': 'Trip review',
-    'Booking confirmed with the booking reference': 'Booking confirmed',
-    'Explore: visa, eSIM and insurance services': 'Explore services',
+    'Booking confirmed with the booking reference': 'Confirmation',
+    'Explore: visa, eSIM and insurance services': 'Explore',
     'Trips, with one trip waiting for approval': 'My trips',
     'Planet site: a plane above the flight search card, over half a planet': 'Planet version',
     'Window site: booking framed through a plane window': 'Window version',
     'Clouds site: the flight search card above the clouds': 'Clouds version',
-    'Supervisor overview with a live map of Hajj sites': 'Supervisor live map',
-    'Pilgrim home with a large SOS button': 'Pilgrim home and SOS',
-    'Crowd monitoring view': 'Crowd monitoring',
-    'Pilgrim guide map with nearby services': 'Pilgrim guide map',
+    'Supervisor overview with a live map of Hajj sites': 'Live map',
+    'Pilgrim home with a large SOS button': 'SOS home',
+    'Crowd monitoring view': 'Crowd view',
+    'Pilgrim guide map with nearby services': 'Guide map',
     'SEEN home with a featured film and the top 10 this week': 'Home',
     'Film detail with rating, genres and overview': 'Film details',
     'Favorites grid': 'Favorites',
-    'Top 10, new releases and top rated': 'Top 10 and new releases',
+    'Top 10, new releases and top rated': 'Top 10',
     'Najma landing page': 'Landing page',
     'How-to-play screen': 'How to play',
-    'Supervisor dashboard with children, sessions and latest assessment': 'Supervisor dashboard'
+    'Supervisor dashboard with children, sessions and latest assessment': 'Dashboard'
   };
   const chev = d => '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
 

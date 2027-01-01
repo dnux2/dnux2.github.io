@@ -1313,3 +1313,15 @@ a.bg-r:hover .bg-l img,a.bg-r:hover .bg-gl{opacity:1}
 @media (min-width:1121px){.cz-list{margin-top:18px}.cz-list button{height:31px;font-size:14.5px}.cz-lh{margin-bottom:6px}}
 @media (min-width:1121px){.wb-detail .wb-title{margin-top:10px}}
 .cz-list[hidden]{display:none!important}
+/* screens list, calmer: no divider lines, two columns, soft highlight on the shown screen */
+@media (min-width:1121px){
+  .cz-list{margin-top:32px}
+  .cz-lh{margin-bottom:12px}
+  .cz-list ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;border-top:0}
+  .cz-list li{border-bottom:0}
+  .cz-list button{height:36px;padding:0 12px;border-radius:9px;font-size:14.5px;overflow:hidden}
+  .cz-list button:hover{background:rgba(255,255,255,.03)}
+  .cz-list button[aria-current="true"]{background:rgba(255,255,255,.06)}
+  .cz-list .n{width:14px;font-size:12.5px}
+  .cz-list i{left:12px;right:12px;width:auto;bottom:0;height:1.5px;border-radius:2px}
+}
