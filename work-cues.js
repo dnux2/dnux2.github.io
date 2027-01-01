@@ -140,3 +140,41 @@
   wb.querySelectorAll('.wb-shots img').forEach(i => i.complete || i.addEventListener('load', later, { once: true }));
   later();
 })();
+
+/* The same writing note on the code window: points at the second file tab, pauses while the visitor uses
+   the window and writes again once the pointer leaves it. */
+(() => {
+  const win = document.getElementById('ide');
+  const note = document.querySelector('.ide-hint');
+  if (!note || !('IntersectionObserver' in window)) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let stopped = false, inView = false, running = false, timers = [];
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+  const clear = () => { timers.forEach(clearTimeout); timers = []; };
+  const reset = () => note.classList.remove('on', 'erase');
+  const cycle = () => {
+    if (stopped || !inView) { running = false; return; }
+    running = true;
+    note.classList.remove('erase'); note.classList.add('on');
+    later(() => { note.classList.add('erase'); later(() => { reset(); later(cycle, 2000); }, 1100); }, reduce ? 4000 : 5000);
+  };
+  new IntersectionObserver(es => es.forEach(e => {
+    inView = e.isIntersecting;
+    if (inView && !running && !stopped) later(cycle, 300);
+    if (!inView && !stopped) { clear(); reset(); running = false; }
+  }), { threshold: 0, rootMargin: '-25% 0px -30% 0px' }).observe(win);
+  const place = () => {
+    const tabs = win.querySelectorAll('.ide-tab'); const t = tabs[1] || tabs[0]; if (!t) return;
+    const x = t.getBoundingClientRect().left - win.getBoundingClientRect().left + 24;
+    const w = note.querySelector('.wk-hint-arrow').getBoundingClientRect().width + note.querySelector('.wk-hint-t').offsetWidth + 12;
+    note.style.left = Math.round(Math.max(0, Math.min(x, win.clientWidth - w))) + 'px';
+  };
+  place(); addEventListener('resize', place); addEventListener('load', place);
+  const pause = () => { if (stopped) return; stopped = true; clear(); running = false; note.classList.add('off'); };
+  const resume = () => { if (!stopped) return; stopped = false; clear(); reset(); note.classList.remove('off'); if (inView) later(cycle, 700); };
+  win.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') pause(); });
+  win.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !win.contains(document.activeElement)) resume(); });
+  ['pointerdown', 'keydown'].forEach(ev => win.addEventListener(ev, pause, { passive: true }));
+  win.addEventListener('focusin', pause);
+  win.addEventListener('focusout', e => { if (!win.contains(e.relatedTarget) && !win.matches(':hover')) resume(); });
+})();
