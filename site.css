@@ -1352,3 +1352,19 @@ a.bg-r:hover .bg-l img,a.bg-r:hover .bg-gl{opacity:1}
   .wb-detail > .wb-more summary{height:34px;padding:0 14px;font-size:14px}
   .cz-list{margin-top:26px}
 }
+/* Show more, wide screens: every item has its own row (Safari placed the details over the list),
+   and when open the details take the place of the screens list instead of stacking under it */
+@media (min-width:1121px){
+  .wb-detail > .wb-goal{grid-row:2}
+  .wb-detail > .wb-role{grid-row:3}
+  .wb-detail > .cz-list{grid-row:4}
+  .wb-detail > .wb-more{grid-row:5}
+  .wb-detail:has(.wb-more[open]) > .cz-list{display:none}
+  .wb-detail > .wb-more[open]{margin-top:20px}
+  .wb-more .wb-brief{margin-top:18px;padding:18px 0 4px;border-radius:0;background:none;box-shadow:none;border-top:1px solid var(--line);max-width:36em}
+  .wb-more .wb-props{display:flex;flex-wrap:wrap;gap:12px 28px;margin:0 0 12px}
+  .wb-more .wb-props dd{margin-top:6px}
+  .wb-more .wb-when{margin:0;font-size:13px;color:var(--mute)}
+  .wb-more .wb-did{margin-top:12px;font-size:15px;line-height:1.6}
+  .wb-more .wb-k{margin-top:22px}
+}
