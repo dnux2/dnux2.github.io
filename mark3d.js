@@ -24,7 +24,9 @@ async function main() {
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  /* phones: a lighter setup (lower pixel ratio, no bloom pass) so the mark appears fast and turns smoothly */
+  const LITE = matchMedia('(max-width: 820px), (pointer: coarse)').matches;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, LITE ? 1.5 : 2));
   renderer.setClearColor(0x000000, 1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -79,7 +81,7 @@ async function main() {
     if (!w || !h) return;
     W = w; H = h;
     renderer.setSize(w, h, false);
-    composer.setSize(w, h);
+    if (!LITE) composer.setSize(w, h);
     bloom.resolution.set(w / 2, h / 2);
     camera.aspect = w / h;
     bloom.strength = w < 700 ? 0.35 : 0.6;
@@ -138,7 +140,7 @@ async function main() {
     group.rotation.x = lean;
     place(p.x, p.y, p.h, Math.sin(now / 1400) * 0.035 * k);
     const next = [p.x, p.y, p.h, group.rotation.y, lean, holder.position.y].map(v => v.toFixed(3)).join();
-    if (next !== sig || dirty) { sig = next; dirty = false; composer.render(); }
+    if (next !== sig || dirty) { sig = next; dirty = false; if (LITE) renderer.render(scene, camera); else composer.render(); if (!root.classList.contains('mk-ready')) root.classList.add('mk-ready'); }
   };
   const still = () => { const p = pose(); draw(p, 0); };
   const frame = now => {
