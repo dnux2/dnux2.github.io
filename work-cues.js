@@ -101,3 +101,33 @@
     win.addEventListener('focusin', stop);
   }
 })();
+
+/* Fit the screens to the projects box: on wide screens the box has a fixed height, so each project's phones
+   and laptops are sized to the room left under the title, goal and Show more, with Show more closed. */
+(() => {
+  const wb = document.getElementById('wb');
+  if (!wb) return;
+  const fit = () => {
+    if (innerWidth < 1121) return;
+    wb.querySelectorAll('.wb-pane:not([hidden]) .wb-detail').forEach(d => {
+      const more = d.querySelector('.wb-more'), shots = d.querySelector('.wb-shots'), strip = shots && shots.querySelector('.strip');
+      if (!strip || (more && more.open)) return;
+      const cs = getComputedStyle(strip), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+      const room = d.getBoundingClientRect().bottom - parseFloat(getComputedStyle(d).paddingBottom) - strip.getBoundingClientRect().top - pad - 6;
+      if (room <= 0) return;
+      for (const [sel, v, lo, hi] of [['.iph', '--iphw', 72, 170], ['.mac', '--macw', 150, 420]]) {
+        const dev = strip.querySelector(sel), ratio = dev && dev.offsetHeight / dev.offsetWidth;
+        if (ratio) d.style.setProperty(v, Math.max(lo, Math.min(hi, room / ratio)).toFixed(1) + 'px');
+      }
+    });
+  };
+  const later = () => requestAnimationFrame(fit);
+  addEventListener('resize', later);
+  addEventListener('load', later);
+  wb.addEventListener('click', e => { if (e.target.closest('.wb-tab')) setTimeout(fit, 30); });
+  wb.addEventListener('keydown', () => setTimeout(fit, 30));
+  new ResizeObserver(later).observe(wb);
+  document.fonts && document.fonts.ready.then(later);
+  wb.querySelectorAll('.wb-shots img').forEach(i => i.complete || i.addEventListener('load', later, { once: true }));
+  later();
+})();

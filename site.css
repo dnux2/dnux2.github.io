@@ -1181,3 +1181,11 @@ a.bg-r:hover .bg-l img,a.bg-r:hover .bg-gl{opacity:1}
 @media (max-width:960px){.drag-hint{display:inline-flex;top:calc(39svh + 24vw);height:36px;font-size:14px}}
 @media (prefers-reduced-motion:reduce){.drag-hint svg{animation:none}}
 @media (max-width:960px){.drag-hint{top:calc(64svh + 24px)}}
+/* screens fit the box's height, so no frame is cut off at the bottom (sizes set by fitShots in work-cues.js) */
+@media (min-width:1121px){
+  .wb-shots .iph{width:var(--iphw,110px)}
+  .wb-shots .mac{width:var(--macw,280px)}
+}
+/* group labels share the gold accent, so the page isn't all black and grey */
+.bg-g > .label,.sk2 .label,.ways .label,.wb-grp,.wb-k{color:var(--sand);font-weight:560}
+.wb-grp{font-family:var(--mono);text-transform:uppercase;letter-spacing:.04em;font-size:12px}
